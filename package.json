@@ -13,7 +13,7 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check server/api.mjs && node --check server/domain.mjs && node --check server/lessons.mjs && node --check server/payments.mjs && node --check public/portal.js && node --check server/auth.mjs && node --check server/login-id.mjs && node --check public/auth-ui.js && node --check public/pwa.js && node --check public/sw.js && node --check server/school.mjs && node --check public/operations.js && node --check server/package-options.mjs && node --check server/mysql-d1.mjs && node --check server/mysql-migrations.mjs && node --check server/runtime-env.mjs",
+    "check": "node --check server/api.mjs && node --check server/domain.mjs && node --check server/lessons.mjs && node --check server/payments.mjs && node --check public/portal.js && node --check server/auth.mjs && node --check server/login-id.mjs && node --check public/auth-ui.js && node --check public/pwa.js && node --check public/sw.js && node --check server/school.mjs && node --check public/operations.js && node --check server/package-options.mjs && node --check server/mysql-d1.mjs && node --check server/mysql-guards.mjs && node --check server/mysql-migrations.mjs && node --check server/runtime-env.mjs",
     "auth:local": "node scripts/setup-local-auth.mjs",
     "demo:local": "node scripts/seed-local-demo.mjs",
     "test:local": "node scripts/verify-local-demo.mjs",
@@ -21,7 +21,8 @@
     "dev:vercel": "next dev --port 3001",
     "build:vercel": "node scripts/build-vercel.mjs",
     "start:vercel": "next start --port 3001",
-    "db:migrate:vercel": "node --env-file-if-exists=.env.local scripts/migrate-mysql.mjs"
+    "db:migrate:vercel": "node --env-file-if-exists=.env.local scripts/migrate-mysql.mjs",
+    "db:check:vercel": "node --env-file-if-exists=.env.local scripts/check-mysql.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

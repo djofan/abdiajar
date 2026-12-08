@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {createPool} from 'mysql2/promise';
+import {beforeMysqlWrite,afterMysqlWrite,validateMysqlState} from './mysql-guards.mjs';
 
 const primaryKeys={auth_credentials:'member_id',auth_login_ids:'member_id',auth_rate_limits:'key',material_reads:'user_id'};
 const internalColumns=new Set(['active_user_id','open_invoice_id','pending_session_id','active_student_email','active_attendance_id','active_class_id']);
@@ -42,27 +43,46 @@ export function mysqlConfig(env=process.env){
 }
 
 export function createMysqlDatabase(env=process.env){
+ const guardMode=env.MYSQL_GUARDS||'triggers';
+ if(!['triggers','application'].includes(guardMode))throw new Error('MYSQL_GUARDS must be triggers or application.');
  const config=mysqlConfig(env),pool=createPool(config);
  const lockName='abdiajar:'+createHash('sha256').update(config.database).digest('hex').slice(0,40);
  const owner=Symbol('mysql');
- async function connect(){
+ const transactions=new WeakMap();let verified=false;
+ async function connect(verify=true){
   const connection=await pool.getConnection();
   try{
    await connection.query("SET SESSION sql_mode=CONCAT(@@sql_mode,',PIPES_AS_CONCAT'), SESSION optimizer_switch='derived_merge=off', SESSION transaction_isolation='READ-COMMITTED'");
+   if(verify&&!verified){
+    const [rows]=await connection.query("SELECT value FROM abdiajar_mysql_configuration WHERE name='guards'");
+    if(rows[0]?.value!==guardMode)throw new Error('MYSQL_GUARDS differs from the migrated database. Check the server configuration.');
+    verified=true;
+   }
    return connection;
   }catch(error){connection.release();throw error;}
  }
  async function locked(callback,{transaction=true}={}){
-  const connection=await connect();let acquired=false;
+  const connection=await connect(transaction);let acquired=false;
   try{
    const [rows]=await connection.execute('SELECT GET_LOCK(?,20) AS acquired',[lockName]);
    if(rows[0].acquired!==1)throw new Error('Database is busy. Please try again.');
    acquired=true;
-   if(transaction)await connection.beginTransaction();
+   if(transaction){await connection.beginTransaction();transactions.set(connection,new Set());}
    const result=await callback(connection);
+   if(transaction&&guardMode==='application')await validateMysqlState(connection,transactions.get(connection));
    if(transaction)await connection.commit();
    return result;
-  }catch(error){if(transaction)await connection.rollback();throw error;}finally{if(acquired)await connection.execute('SELECT RELEASE_LOCK(?)',[lockName]).catch(()=>{});connection.release();}
+  }catch(error){if(transaction)await connection.rollback();throw error;}finally{transactions.delete(connection);if(acquired)await connection.execute('SELECT RELEASE_LOCK(?)',[lockName]).catch(()=>{});connection.release();}
+ }
+ async function write(connection,sql,args){
+  const guard=guardMode==='application'?await beforeMysqlWrite(connection,sql,args):null;
+  const result=await connection.execute(sql,args);
+  if(result[0].affectedRows){
+   const table=sql.match(/^(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i)?.[1];
+   if(table)transactions.get(connection)?.add(table);
+   if(guard)await afterMysqlWrite(connection,guard);
+  }
+  return result;
  }
  async function synchronizeLegacy(connection,sql){
   if(/^INSERT\s+INTO\s+enrollments\b/i.test(sql)){
@@ -80,20 +100,20 @@ export function createMysqlDatabase(env=process.env){
    const [rows]=await connection.query('SELECT s.*,e.class_id,e.teacher_id FROM sessions s JOIN enrollments e ON e.id=s.enrollment_id WHERE s.class_meeting_id IS NULL');
    for(const s of rows){
     const id='legacy-'+s.id;
-    await connection.execute('INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,meeting,location,note,status,revision,created_by,created_at,closed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,s.class_id,s.teacher_id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,s.status,s.revision,s.created_by,s.created_at,s.completed_at]);
+    await write(connection,'INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,meeting,location,note,status,revision,created_by,created_at,closed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,s.class_id,s.teacher_id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,s.status,s.revision,s.created_by,s.created_at,s.completed_at]);
     await connection.execute('UPDATE sessions SET class_meeting_id=? WHERE id=?',[id,s.id]);
    }
   }
   if(/^UPDATE\s+sessions\b/i.test(sql)){
    const [rows]=await connection.query("SELECT s.* FROM sessions s JOIN class_meetings x ON x.id=s.class_meeting_id WHERE s.class_meeting_id=CONCAT('legacy-',s.id) AND (s.date<>x.date OR s.time<>x.time OR s.duration<>x.duration OR s.mode<>x.mode OR s.meeting<>x.meeting OR s.location<>x.location OR s.note<>x.note OR s.status<>x.status OR NOT(COALESCE(s.closed_at,s.completed_at) <=> x.closed_at))");
-   for(const s of rows)await connection.execute('UPDATE class_meetings SET date=?,time=?,duration=?,mode=?,meeting=?,location=?,note=?,status=?,closed_at=?,revision=revision+1 WHERE id=?',[s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,s.status,s.closed_at||s.completed_at,s.class_meeting_id]);
+   for(const s of rows)await write(connection,'UPDATE class_meetings SET date=?,time=?,duration=?,mode=?,meeting=?,location=?,note=?,status=?,closed_at=?,revision=revision+1 WHERE id=?',[s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,s.status,s.closed_at||s.completed_at,s.class_meeting_id]);
   }
  }
  async function execute(connection,statement,previousChanges=0){
   const compiled=mysqlSQL(statement.sql),returning=compiled.returning;
   const sql=outsideStrings(compiled.sql,part=>part.replace(/\bROW_COUNT\(\)/gi,String(previousChanges)));
   let rows;
-  try{[rows]=await connection.execute(sql,statement.args);}catch(error){
+  try{[rows]=await write(connection,sql,statement.args);}catch(error){
    if(error.code==='ER_DUP_ENTRY'){
     const index=String(error.sqlMessage||'').match(/for key '([^']+)'/)?.[1]||'unique_index';
     const field=index.includes('auth_login_ids')?'auth_login_ids.login_id':index;
@@ -116,5 +136,5 @@ export function createMysqlDatabase(env=process.env){
  function prepare(sql,args=[]){
   return {owner,sql,args,bind(...values){return prepare(sql,values);},async first(column){const {results}=await single(this),row=results[0];return row?(column===undefined?row:row[column]):null;},async all(){return single(this);},async run(){return single(this);}};
  }
- return {prepare,withSession(){return this;},async batch(statements){if(statements.some(s=>s.owner!==owner))throw new Error('A batch must use statements from the same database.');return locked(async connection=>{const result=[];for(const s of statements)result.push(await execute(connection,s,result.at(-1)?.meta.changes||0));return result;});},migration:callback=>locked(callback,{transaction:false}),close:()=>pool.end()};
+ return {guardMode,prepare,withSession(){return this;},async batch(statements){if(statements.some(s=>s.owner!==owner))throw new Error('A batch must use statements from the same database.');return locked(async connection=>{const result=[];for(const s of statements)result.push(await execute(connection,s,result.at(-1)?.meta.changes||0));return result;});},migration:callback=>locked(callback,{transaction:false}),close:()=>pool.end()};
 }

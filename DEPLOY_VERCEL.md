@@ -4,7 +4,9 @@ Frontend dan API berjalan pada Next.js/Node.js 24 di Vercel. Database produksi m
 
 ## 1. Siapkan database
 
-Buat database MySQL kosong di hosting database pilihan Anda. Server harus dapat diakses dari Vercel, menggunakan TLS, dan mendukung InnoDB, foreign key, CHECK, generated column, trigger, serta named lock (`GET_LOCK`). User database memerlukan hak SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, dan TRIGGER pada database tersebut. Gunakan database terpisah untuk production dan preview.
+Buat database MySQL kosong di hosting database pilihan Anda. Server harus dapat diakses dari Vercel, menggunakan TLS yang sertifikat dan nama hostnya dapat diverifikasi, serta mendukung InnoDB, foreign key, CHECK, generated column, dan named lock (`GET_LOCK`). User database memerlukan hak SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, dan REFERENCES pada database tersebut. Gunakan database terpisah untuk production dan preview.
+
+Mode default `MYSQL_GUARDS=triggers` juga memerlukan hak TRIGGER. Untuk hosting yang tidak mengizinkan trigger, pilih `MYSQL_GUARDS=application` **sebelum migrasi pertama**. Dalam mode ini, perlindungan kapasitas kelas/paket, bentrok jadwal, pengajar pengganti, serta penguncian fee dan rekap dibayar dijalankan aplikasi di dalam transaksi dengan writer lock yang sama. Foreign key, CHECK dan unique index tetap berada di database. Semua penulisan data harus melalui aplikasi; perubahan langsung lewat phpMyAdmin tidak menjalankan pemeriksaan aplikasi tersebut. Mode disimpan dalam database dan konfigurasi yang berbeda ditolak agar perlindungan tidak hilang tanpa sengaja.
 
 Simpan URL koneksi dalam format berikut sebagai environment, jangan di source:
 
@@ -13,6 +15,10 @@ MYSQL_URL=mysql://USER:PASSWORD_YANG_DI_URL_ENCODE@HOST:PORT/NAMA_DATABASE
 ```
 
 Jika hosting menyediakan sertifikat CA sendiri, simpan isi PEM lengkapnya pada `MYSQL_SSL_CA`. Sertifikat tetap diverifikasi. `MYSQL_SSL_MODE=disabled` hanya tersedia untuk pengembangan loopback dan ditolak pada Vercel.
+
+Lakukan pemeriksaan koneksi sebelum migrasi: `node --env-file-if-exists=.env.local scripts/check-mysql.mjs`. Perintah hanya membaca metadata dan memeriksa named lock, tanpa mencetak kredensial atau mengubah tabel. Jika sertifikat self-signed atau tidak cocok dengan nama host, minta CA serta endpoint yang benar dari penyedia. Mengambil sertifikat dari koneksi yang belum terverifikasi lalu langsung mempercayainya tidak memverifikasi identitas server.
+
+Clever Cloud DEV membatasi TRIGGER sehingga memerlukan mode `application`. Paket DEV yang diperiksa pada 8 Desember 2026 menggunakan sertifikat MySQL yang dibuat sendiri tanpa nama host layanan. Jangan menganggap status ACTIVE berarti koneksi terverifikasi sudah siap; selesaikan konfigurasi sertifikat melalui penyedia atau gunakan hosting dengan TLS terverifikasi sebelum menyimpan data online.
 
 ## 2. Import repo
 
@@ -25,6 +31,7 @@ Tambahkan environment berikut melalui **Project → Settings → Environment Var
 | `MYSQL_URL` | URL koneksi MySQL dari hosting Anda |
 | `MYSQL_SSL_CA` | Opsional, isi PEM CA dari hosting |
 | `MYSQL_CONNECTION_LIMIT` | `3` sebagai nilai awal |
+| `MYSQL_GUARDS` | `triggers`, atau `application` untuk hosting tanpa hak TRIGGER |
 | `ADMIN_EMAIL` | Email kontak pemilik/admin awal |
 | `AUTH_BOOTSTRAP_TOKEN_HASH` | Digest hasil langkah aktivasi di bawah |
 | `AUTH_BOOTSTRAP_EXPIRES_AT` | Masa berlaku hasil langkah aktivasi |
@@ -69,3 +76,5 @@ npm run build:vercel
 Build lokal tanpa `MYSQL_URL` hanya memverifikasi Next.js dan melewati migrasi remote. Untuk pengembangan Next.js, buat `.env.local` berdasarkan `.env.example`, lalu jalankan `npm run dev:vercel` (port 3001). Untuk menjalankan migrasi secara terpisah, gunakan `npm run db:migrate:vercel`.
 
 Integrasi MySQL diuji pada MySQL 8.4 sungguhan menggunakan `MYSQL_TEST_URL` yang menunjuk instance loopback khusus pengujian. Pengujian membuat database sementara dengan nama acak dan menghapusnya setelah selesai; tidak menggunakan database bisnis localhost.
+
+Jalankan juga dengan `MYSQL_TEST_GUARDS=application` untuk memverifikasi mode tanpa trigger. Fixture membuat akun loopback sementara dengan hak terbatas tanpa TRIGGER dan memeriksa bahwa tidak ada trigger yang terpasang. Mode pengujian default tetap menggunakan trigger.

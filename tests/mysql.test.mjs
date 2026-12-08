@@ -8,6 +8,7 @@ import {today} from '../server/domain.mjs';
 import {randomBytes} from 'node:crypto';
 import {digest} from '../server/auth.mjs';
 import {handleApi} from '../server/api.mjs';
+import {mysqlUpdateSelection} from '../server/mysql-guards.mjs';
 const integration={skip:!process.env.MYSQL_TEST_URL};
 
 test('MySQL uses verified TLS for hosting and only permits plaintext on local development',()=>{
@@ -23,6 +24,12 @@ test('MySQL conversion keeps literal text intact and preserves guarded audit sta
  assert.match(mysqlSQL('INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?) ON CONFLICT(member_id) DO NOTHING').sql,/ON DUPLICATE KEY UPDATE/);
 });
 
+test('MySQL application guards select only rows matched by an update, preserving nested and literal placeholders',()=>{
+ assert.deepEqual(mysqlUpdateSelection("UPDATE class_meetings SET note='WHERE ? escaped ''quote''',fee_override=(SELECT ? WHERE ?=1),teacher_id=? WHERE id=? AND revision=?",[70000,1,'teacher','meeting',3]),{table:'class_meetings',where:'WHERE id=? AND revision=?',args:['meeting',3]});
+ assert.deepEqual(mysqlUpdateSelection('UPDATE payroll_batches SET total=?',[42]),{table:'payroll_batches',where:'',args:[]});
+ assert.equal(mysqlUpdateSelection('UPDATE sessions SET note=? WHERE id=?',['text','id']),null);
+});
+
 test('Runtime isolates request bindings and trusts Vercel IP headers only in its own environment',async()=>{
  const a={DB:{id:'a'}},b={DB:{id:'b'}};
  const results=await Promise.all([runWithRuntimeEnvironment(a,async()=>{await Promise.resolve();return getRuntimeEnvironment();}),runWithRuntimeEnvironment(b,async()=>{await Promise.resolve();return getRuntimeEnvironment();})]);assert.equal(results[0],a);assert.equal(results[1],b);
@@ -35,6 +42,7 @@ test('Runtime isolates request bindings and trusts Vercel IP headers only in its
 
 test('MySQL migrations are repeatable and failed batches roll back both business and audit records',integration,async t=>{
  const f=await mysqlFixture(t);assert.deepEqual(await migrateMysql(f.DB),[]);
+ await f.DB.migration(async connection=>{const [[row]]=await connection.query("SELECT count(*) AS n FROM information_schema.triggers WHERE trigger_schema=DATABASE()");assert.equal(row.n,f.DB.guardMode==='application'?0:16);if(f.DB.guardMode==='application'){const [grants]=await connection.query('SHOW GRANTS FOR CURRENT_USER');assert.ok(!JSON.stringify(grants).includes('TRIGGER'));}});
  assert.equal(await f.DB.prepare('SELECT count(*) AS n FROM courses').first('n'),6);
  const before=await f.DB.prepare('SELECT count(*) AS n FROM students').first('n');
  await assert.rejects(f.DB.batch([f.DB.prepare("INSERT INTO students(id,name,grade,created_at) VALUES('rollback','Transient','6 SD',?)").bind(new Date().toISOString()),f.DB.prepare("INSERT INTO students(id,name,grade,created_at) VALUES('rollback','Duplicate','6 SD',?)").bind(new Date().toISOString())]));
@@ -42,6 +50,47 @@ test('MySQL migrations are repeatable and failed batches roll back both business
  const beforeAudit=await f.DB.prepare('SELECT count(*) AS n FROM audit_log').first('n');
  const r=await f.request('admin','students/'+f.student,'PATCH',{name:'Stale',grade:'6 SD',studentEmail:'kid@example.test',active:true,revision:999});assert.equal(r.status,409);
  assert.equal(await f.DB.prepare('SELECT count(*) AS n FROM audit_log').first('n'),beforeAudit);
+ const originalMode=f.DB.guardMode;
+ try{f.DB.guardMode=originalMode==='application'?'triggers':'application';await assert.rejects(migrateMysql(f.DB),/MYSQL_GUARDS differs/);}finally{f.DB.guardMode=originalMode;}
+});
+
+test('MySQL protects fee ownership, immutable payouts, package limits and concurrent schedules without relying on API prechecks',integration,async t=>{
+ const f=await mysqlFixture(t),classId=await f.create('classes',{courseId:'math',name:'Guarded class',teacherId:f.teacher,kind:'group',capacity:2,feeRate:60000});
+ const enrollment=await f.create('classes/'+classId+'/enroll',{studentId:f.student,packageChoice:'4',rate:75000});
+ const meeting=await f.create('classes/'+classId+'/meetings',{date:'2099-10-01',time:'10:00',duration:60,mode:'Daring'});
+ assert.equal(await f.DB.prepare('SELECT scheduled_teacher_id FROM class_meetings WHERE id=?').bind(meeting).first('scheduled_teacher_id'),f.teacher);
+ await assert.rejects(f.DB.prepare('UPDATE class_meetings SET scheduled_teacher_id=? WHERE id=?').bind(f.backup,meeting).run(),/Scheduled teacher is immutable/);
+ await assert.rejects(f.DB.prepare("INSERT INTO members(id,email,name,role,active,created_at) VALUES('invalid-role','invalid@example.test','Invalid','parent',0,?)").bind(new Date().toISOString()).run(),/Unsupported account role/);
+ await assert.rejects(f.DB.prepare("INSERT INTO teaching_attendance(id,meeting_id,teacher_id,fee_rate,submitted_at) VALUES('wrong-fee',?,?,60000,?)").bind(meeting,f.backup,new Date().toISOString()).run(),/Fee attendance is not eligible/);
+ await f.DB.prepare("INSERT INTO teaching_attendance(id,meeting_id,teacher_id,fee_rate,status,submitted_at) VALUES('approved-fee',?,?,60000,'approved',?)").bind(meeting,f.teacher,new Date().toISOString()).run();
+ await assert.rejects(f.DB.prepare('UPDATE class_meetings SET teacher_id=? WHERE id=?').bind(f.backup,meeting).run(),/Claimed meeting assignment is immutable/);
+ await assert.rejects(f.DB.prepare("UPDATE teaching_attendance SET fee_rate=70000 WHERE id='approved-fee'").run(),/Approved fee is immutable/);
+ const batch='guarded-payout';
+ await f.DB.prepare("INSERT INTO payroll_batches(id,teacher_id,period_start,period_end,due,total,created_by,created_at) VALUES(?,?,'2099-10-01','2099-10-31','2099-10-31',60000,'owner-member',?)").bind(batch,f.teacher,new Date().toISOString()).run();
+ await assert.rejects(f.DB.prepare("INSERT INTO payroll_items(batch_id,attendance_id,fee_rate) VALUES(?,'approved-fee',70000)").bind(batch).run(),/Fee attendance is not eligible/);
+ await f.DB.prepare("INSERT INTO payroll_items(batch_id,attendance_id,fee_rate) VALUES(?,'approved-fee',60000)").bind(batch).run();
+ await f.DB.prepare("UPDATE payroll_batches SET status='paid' WHERE id=?").bind(batch).run();
+ await assert.rejects(f.DB.prepare('UPDATE payroll_batches SET total=70000 WHERE id=?').bind(batch).run(),/Paid payroll is immutable/);
+ assert.equal(await f.DB.prepare('SELECT total FROM payroll_batches WHERE id=?').bind(batch).first('total'),60000);
+ await assert.rejects(f.DB.prepare('UPDATE enrollments SET total=0 WHERE id=?').bind(enrollment).run());
+ const make=id=>f.DB.prepare("INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,created_by,created_at) VALUES(?,?,?,'2099-10-02','10:00',60,'Daring','owner-member',?)").bind(id,classId,f.teacher,new Date().toISOString()).run();
+ const attempts=await Promise.allSettled([make('race-meeting-a'),make('race-meeting-b')]);
+ assert.equal(attempts.filter(r=>r.status==='fulfilled').length,1);assert.match(attempts.find(r=>r.status==='rejected').reason.message,/Teacher schedule collision/);
+ assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM class_meetings WHERE date='2099-10-02'").first('n'),1);
+ for(const date of ['2099-10-03','2099-10-04','2099-10-05'])await f.create('classes/'+classId+'/meetings',{date,time:'10:00',duration:60,mode:'Daring'});
+ const audit=f.DB.prepare("INSERT INTO audit_log(id,member_id,action,entity_id,description,created_at) VALUES('overflow-audit','owner-member','test','overflow-session','Must roll back',?)").bind(new Date().toISOString());
+ await assert.rejects(f.DB.batch([
+  f.DB.prepare("INSERT INTO sessions(id,enrollment_id,date,time,duration,mode,created_by,created_at) VALUES('overflow-session',?,'2099-10-06','10:00',60,'Daring','owner-member',?)").bind(enrollment,new Date().toISOString()),audit
+ ]),/Package capacity exceeded/);
+ assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM class_meetings WHERE id='legacy-overflow-session'").first('n'),0);
+ assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM audit_log WHERE id='overflow-audit'").first('n'),0);
+ const backupClass=await f.create('classes',{courseId:'math',name:'Other tutor',teacherId:f.backup,kind:'private',capacity:1,feeRate:60000});
+ const backupEnrollment=await f.create('classes/'+backupClass+'/enroll',{studentId:f.student,packageChoice:'4',rate:75000});
+ await assert.rejects(f.DB.batch([
+  f.DB.prepare("INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,created_by,created_at) VALUES('student-collision',?,?,'2099-10-03','10:30',60,'Daring','owner-member',?)").bind(backupClass,f.backup,new Date().toISOString()),
+  f.DB.prepare("INSERT INTO sessions(id,enrollment_id,class_meeting_id,date,time,duration,mode,created_by,created_at) VALUES('student-collision-session',?,'student-collision','2099-10-03','10:30',60,'Daring','owner-member',?)").bind(backupEnrollment,new Date().toISOString())
+ ]),/Student schedule collision/);
+ assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM class_meetings WHERE id='student-collision'").first('n'),0);
 });
 
 test('MySQL group backup attendance, daily reports, manual bills and tutor payout work with correct ownership',integration,async t=>{

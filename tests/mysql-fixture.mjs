@@ -9,12 +9,20 @@ import {digest} from '../server/auth.mjs';
 export async function mysqlFixture(t){
  const url=new URL(process.env.MYSQL_TEST_URL);
  assert.ok(['localhost','127.0.0.1'].includes(url.hostname),'Integration tests require a loopback test MySQL instance.');
- const name='abdiajar_test_'+randomBytes(6).toString('hex'),config={MYSQL_URL:url.href,MYSQL_SSL_MODE:'disabled'};
+ const suffix=randomBytes(6).toString('hex'),name='abdiajar_test_'+suffix,account='guard_test_'+suffix,config={MYSQL_URL:url.href,MYSQL_SSL_MODE:'disabled',MYSQL_GUARDS:process.env.MYSQL_TEST_GUARDS||'triggers'};
  const root=createPool(mysqlConfig(config));
  await root.query('CREATE DATABASE `'+name+'`');
  url.pathname='/'+name;
+ if(config.MYSQL_GUARDS==='application'){
+  // Like the disposable instance's root account, this loopback-only QA user
+  // has no password; production connections always require verified TLS.
+  const password='';
+  await root.query("CREATE USER ?@'localhost' IDENTIFIED BY ?",[account,password]);
+  await root.query("GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,REFERENCES ON `"+name+"`.* TO ?@'localhost'",[account]);
+  url.username=account;url.password=password;
+ }
  const DB=createMysqlDatabase({...config,MYSQL_URL:url.href});
- t.after(async()=>{await DB.close();assert.match(name,/^abdiajar_test_[a-f0-9]{12}$/);await root.query('DROP DATABASE `'+name+'`');await root.end();});
+ t.after(async()=>{await DB.close();assert.match(name,/^abdiajar_test_[a-f0-9]{12}$/);await root.query('DROP DATABASE `'+name+'`');if(config.MYSQL_GUARDS==='application'){assert.match(account,/^guard_test_[a-f0-9]{12}$/);await root.query("DROP USER ?@'localhost'",[account]);}await root.end();});
  await migrateMysql(DB);
  const env={DB,ADMIN_EMAIL:'owner@example.test'},cookies={};
  await DB.prepare("INSERT INTO members(id,email,name,role,created_at) VALUES('owner-member','owner@example.test','Owner','admin',?)").bind(new Date().toISOString()).run();
