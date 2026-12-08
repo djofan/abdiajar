@@ -1,0 +1,125 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {portalFixture,exampleData} from './portal-fixture.mjs';
+
+function data(){const d=exampleData();d.user.role='admin';d.school={period:{from:'2026-11-01',to:'2026-12-03'},summary:{active_students:12,active_classes:3,outstanding:300000,pending_attendance:1},classes:[{id:'group',course_id:'math',course_name:'Matematika',name:'Grup <script>unsafe</script>',kind:'group',capacity:2,fee_rate:60000,status:'active',teacher_name:'Tutor A'}],packages:[{id:'package-a',student_id:'student-raka',student_name:'Raka',class_id:'group',class_name:'Grup A',total:4,completed:3,status:'active',student_active:1,cycle:1}],upcoming:[],meetings:[],attendance:[],batches:[],invoices:[],lowPackages:[]};return d;}
+
+test('Admin dashboard reports the institution rather than only the selected pupil',()=>{
+ const d=data(),page=portalFixture({data:d}),html=page.run('ops.adminDashboard()');
+ assert.match(html,/Ringkasan lembaga/);assert.match(html,/Siswa aktif/);assert.match(html,/>12</);assert.match(html,/Tagihan belum lunas/);assert.match(html,/300.000/);assert.match(html,/Satu|satu/);
+ for(const route of ['kursus','pertemuan','fee','pembayaran'])assert.match(html,new RegExp('data-id="'+route+'"'));
+ assert.match(html,/Pengelolaan admin/);assert.doesNotMatch(html,/ops-admin-hub/);
+});
+
+test('One admin panel exposes all operational destinations without duplicate class or teaching menus',()=>{
+ const page=portalFixture({data:data()}),items=page.run('navItems()');
+ assert.equal(items[0][1],'Beranda');
+ for(const route of ['kursus','pertemuan','fee','pembayaran'])assert.equal(items.filter(item=>item[0]===route).length,1);
+ assert.equal(items.some(item=>['jadwal','kelas'].includes(item[0])),false);
+ assert.equal(items.find(item=>item[0]==='fee')[1],'Tutor & Fee');
+ page.location.hash='#absensi';assert.equal(page.run('pageLabel()'),'Absensi per siswa');
+});
+
+test('An empty admin workspace gives a direct start without sample records',()=>{
+ const d=data();d.students=[];d.school.classes=[];d.school.packages=[];d.school.summary={};
+ const page=portalFixture({data:d}),html=page.run('dashboard()');
+ assert.match(html,/Mulai dari data siswa/);assert.match(html,/data-action="student-form"/);assert.match(html,/Belum ada pertemuan mendatang/);assert.doesNotMatch(html,/QA|Demo|hero/);
+ const nav=page.run("sidebarLinks(navItems(),'ringkasan',0)");
+ assert.match(nav,/<details class="nav-more" >/);assert.match(nav,/Menu lainnya/);
+ assert.ok(nav.indexOf('href="#murid"')<nav.indexOf('<details'));
+ assert.ok(nav.indexOf('href="#pengaturan"')>nav.indexOf('<details'));
+});
+
+test('Teacher overview uses all own assignments rather than the selected pupil',()=>{
+ const d=data();d.user.role='teacher';d.school.upcoming=[{id:'mine',teacher_id:d.user.id,class_name:'Kelas saya',date:'2026-12-10',time:'10:00',duration:60,participants:2,kind:'group',status:'scheduled'},{id:'other',teacher_id:'other',class_name:'Kelas guru lain'}];
+ const page=portalFixture({data:d}),html=page.run('dashboard()');
+ assert.match(html,/Ringkasan mengajar/);assert.match(html,/Kelas saya/);assert.doesNotMatch(html,/Kelas guru lain|Belajar dengan nyaman/);
+});
+
+test('Student account choices exclude accounts already linked to another active pupil',()=>{
+ const d=data();d.members=[{id:'one',email:'one@test.id',loginId:'siswa-1',name:'Siswa Satu',role:'student',active:1},{id:'two',email:'two@test.id',loginId:'siswa-2',name:'Siswa Dua',role:'student',active:1}];d.students=[{id:'pupil',name:'Satu',active:1,student_email:'one@test.id'}];
+ const page=portalFixture({data:d});page.run('studentForm()');
+ const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Akun login siswa/);assert.match(html,/siswa-2/);assert.doesNotMatch(html,/value="one@test.id"/);
+ page.run("studentForm('pupil')");assert.match(page.nodes.get('#modal-root').innerHTML,/value="one@test.id" selected/);
+});
+
+test('Admin monitoring shows class-wide pupil attendance and keeps tutor self-attendance distinct',()=>{
+ const d=data();d.school.meetings=[{id:'meeting',class_id:'group',class_name:'Grup A',kind:'group',teacher_name:'Tutor A',date:'2026-12-01',time:'08:00',duration:60,participants:2,present_count:1,absent_count:1,unrecorded_count:0,report_count:1,status:'done',teaching_status:'pending'}];
+ const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');
+ assert.match(html,/Monitoring absensi & pertemuan/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Belum dicatat <strong>0/);assert.match(html,/Laporan terbit <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
+});
+
+test('Course and class screens escape names and show the class kind and one meeting rate',()=>{
+ const page=portalFixture({data:data()}),html=page.run('ops.coursesPage()');
+ assert.match(html,/Grup/);assert.match(html,/60.000/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>unsafe/);assert.match(html,/Buat kelas/);
+});
+
+test('Student package cards retain multiple classes and renewal cycles for the same course',()=>{
+ const d=data();d.user.role='student';d.school=null;d.enrollments=[{id:'old',program_id:'math',class_name:'Privat lama',class_kind:'private',total:4,completed:4,cycle:1,closed_at:'2026-12-01',status:'paused'},{id:'new',program_id:'math',class_name:'Privat lanjutan',class_kind:'private',total:8,completed:1,cycle:2,status:'active'},{id:'group',program_id:'math',class_name:'Grup sekolah',class_kind:'group',total:12,completed:2,cycle:1,status:'active'}];
+ const page=portalFixture({data:d}),html=page.run('ops.pupilPackagesPage()');
+ assert.equal((html.match(/ops-package-remaining/g)||[]).length,3);assert.match(html,/Riwayat paket/);assert.match(html,/Privat lanjutan/);assert.match(html,/Grup sekolah/);assert.match(html,/siklus 2/);assert.doesNotMatch(html,/fee_rate|Perpanjang paket/);
+});
+
+test('Student and teacher tuition screens provide no self-confirmation or online checkout controls',()=>{
+ const d=exampleData();d.invoices[0].status='unpaid';d.payments.enabled=true;
+ for(const role of ['student','teacher']){d.user.role=role;const page=portalFixture({data:d}),html=page.run('payments()');assert.match(html,/manual/);assert.doesNotMatch(html,/Bayar online|Konfirmasi manual|payment-form|checkout-dialog/);}
+});
+
+test('Operational navigation and compensation pages are staff-only in the interface',()=>{
+ const d=data(),page=portalFixture({data:d});let items=page.run('navItems().map(item=>item[0])');assert.ok(items.includes('kursus'));assert.ok(items.includes('pertemuan'));assert.ok(items.includes('fee'));
+ page.run("d.user.role='student'");items=page.run('navItems().map(item=>item[0])');assert.equal(items.includes('fee'),false);assert.equal(items.includes('kursus'),false);
+});
+
+
+test('Admin receipts use the billed amount and escape names and payment references',async()=>{
+ const d=data();d.school.invoices=[{id:'bill',number:'INV-QA',title:'Les <script>unsafe</script>',student_name:'Raka',class_name:'Grup A',period:'Desember',quantity:4,rate:75000,amount:300000,due:'2026-12-10',paid_on:'2026-12-03',method:'Transfer bank',reference:'<img src=x onerror=unsafe()>',status:'paid'}];
+ const page=portalFixture({data:d});await page.run("ops.handleClick('op-invoice-file','bill')");const html=await page.downloads[0].blob.text();assert.match(html,/Rp300.000/);assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<script>|<img src=x/);
+});
+
+test('Payroll details open from the server response and lock payment controls after settlement',async()=>{
+ const d=data(),details={batch:{id:'payroll-qa',teacher_name:'Tutor A',period_start:'2026-12-01',period_end:'2026-12-03',due:'2026-12-03',total:60000,status:'draft',revision:0},items:[{date:'2026-12-01',time:'08:00',class_name:'Grup A',kind:'group',fee_rate:60000}]};
+ const page=portalFixture({data:d,fetch:async()=>new Response(JSON.stringify(details))});
+ await page.event('op-payroll','payroll-qa');let html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Rekap fee Tutor A/);assert.match(html,/Rp60.000/);assert.match(html,/Catat pembayaran fee/);
+ await page.event('op-payroll-pay-form','payroll-qa');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Tanggal pembayaran fee/);assert.match(html,/name="reference"[^>]*required/);
+ details.batch.status='paid';details.batch.reference='QA-FEE';details.batch.paid_on='2026-12-03';
+ await page.event('op-payroll','payroll-qa');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Sudah dibayar/);assert.match(html,/QA-FEE/);assert.doesNotMatch(html,/Catat pembayaran fee|Batalkan draf/);
+});
+
+test('Course settings and class details show saved meeting package options instead of a fixed eight sessions',async()=>{
+ const d=data();d.programs[0].package_sizes=[4,6,8,12];d.school.classes[0].package_sizes=null;
+ const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/4 \/ 6 \/ 8 \/ 12 pertemuan \+ Custom/);
+ await page.event('op-course-form','math');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/name="packageSizes" value="4" checked/);assert.match(html,/name="extraPackageSizes"[^>]*value="6"/);
+ await page.event('op-class-form','group');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/value="course" selected/);assert.match(html,/data-package-settings hidden disabled/);
+ await page.event('op-class','group');assert.match(page.nodes.get('#modal-root').innerHTML,/Pilihan paket/);
+});
+
+test('Registration and renewal use class overrides and retain custom quantities on an existing package',async()=>{
+ const d=data();d.school.classes[0].package_sizes=[6,12];d.students.push({id:'new-pupil',name:'Murid baru',active:1});
+ const page=portalFixture({data:d});await page.event('op-package-form','group');let html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/value="6" selected/);assert.match(html,/value="12"/);assert.doesNotMatch(html,/option value="4"|option value="8"/);assert.match(html,/value="custom"/);
+ await page.event('op-renew','package-a');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/value="custom" selected/);assert.match(html,/name="total"[^>]*value="4"/);
+ const custom={hidden:true,querySelector:()=>input},input={disabled:true};const form={dataset:{form:'op-package'},querySelector:()=>custom};
+ assert.equal(page.run('ops.packagePicker([],7)').includes('value="custom" selected'),true);
+ page.context.changeEvent={target:{name:'packageChoice',value:'custom',closest:()=>form}};
+ page.run('ops.handleChange(changeEvent)');assert.equal(custom.hidden,false);assert.equal(input.disabled,false);
+ page.context.changeEvent.target.value='12';page.run('ops.handleChange(changeEvent)');assert.equal(custom.hidden,true);assert.equal(input.disabled,true);
+});
+
+test('Admin can assign a backup with its own meeting fee; primary tutor cannot record or claim that meeting',async()=>{
+ const d=data(),view={meeting:{id:'backup-meeting',class_id:'group',class_name:'Grup A',kind:'group',status:'scheduled',date:'2020-01-01',time:'10:00',duration:60,teacher_id:'backup',teacher_name:'Tutor Pengganti',class_teacher_id:'primary',scheduled_teacher_id:'primary',scheduled_teacher_name:'Tutor Utama',fee_rate:75000,substitution_note:'Pengajar utama berhalangan',revision:1},roster:[{id:'lesson',student_name:'Raka',attendance:'present',status:'scheduled',report_score:null}],attendance:null};
+ d.members=[{id:'primary',name:'Tutor Utama',role:'teacher',active:1},{id:'backup',name:'Tutor Pengganti',role:'teacher',active:1}];
+ const page=portalFixture({data:d,fetch:async()=>Response.json(view)});await page.event('op-meeting','backup-meeting');let html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Pengajar bertugas/);assert.match(html,/Tutor Pengganti/);assert.match(html,/Pengajar awal/);assert.match(html,/Atur pengajar \/ backup/);
+ await page.event('op-assign-teacher-form','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/name="feeRate"[^>]*value="75000"/);assert.match(html,/value="backup" selected/);assert.match(html,/name="reason"/);
+ page.run("d.user.role='teacher';d.user.id='primary'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
+ assert.doesNotMatch(html,/data-action="op-attendance"|data-action="op-lesson"|data-action="op-claim-form"|data-action="op-assign-teacher-form"/);
+ page.run("d.user.id='backup'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/data-action="op-attendance"/);assert.match(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
+});

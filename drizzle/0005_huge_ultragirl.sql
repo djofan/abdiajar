@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `student_active_email_unique` ON `students` (lower("student_email")) WHERE "students"."active"=1 and "students"."student_email" is not null and "students"."student_email"<>'';

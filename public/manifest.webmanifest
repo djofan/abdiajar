@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Abdiajar — Ruang Belajar",
+  "short_name": "Abdiajar",
+  "description": "Jadwal les, absensi, laporan tutor, pembayaran, dan tryout dalam satu ruang belajar.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#3b60d9",
+  "categories": ["education"],
+  "icons": [
+    {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Jadwal belajar", "url": "/#jadwal"},
+    {"name": "Laporan harian", "url": "/#laporan"},
+    {"name": "Pembayaran", "url": "/#pembayaran"},
+    {"name": "Tryout dan latihan", "url": "/#tryout"}
+  ]
+}

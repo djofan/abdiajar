@@ -1,0 +1,1 @@
+ALTER TABLE `attempts` ADD `questions_json` text DEFAULT '[]' NOT NULL;

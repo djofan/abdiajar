@@ -1,0 +1,12 @@
+# Hanya untuk localhost. Jangan aktifkan AUTH_LOCAL_HTTP di produksi.
+ADMIN_EMAIL=admin@example.test
+AUTH_LOCAL_HTTP=true
+# Jalankan npm run auth:local untuk mengisi konfigurasi ini otomatis.
+# Buka outputs/aktifkan-admin-lokal.html setelah server berjalan.
+AUTH_BOOTSTRAP_TOKEN_HASH=
+AUTH_BOOTSTRAP_EXPIRES_AT=
+
+# Opsional: pembayaran paket otomatis melalui Midtrans. Rahasia hanya di server.
+MIDTRANS_SERVER_KEY=
+MIDTRANS_SIGNATURE_SECRET_KEY=
+MIDTRANS_IS_PRODUCTION=false

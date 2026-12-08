@@ -1,0 +1,40 @@
+import {createHash} from 'node:crypto';
+import {readFile,readdir} from 'node:fs/promises';
+
+export async function migrateMysql(DB,directory=new URL('../db/mysql/',import.meta.url)){
+ const files=(await readdir(directory)).filter(f=>/^\d{4}_[a-z0-9_]+\.sql$/.test(f)).sort();
+ if(!files.length)throw new Error('No MySQL migrations were found.');
+ const migrations=await Promise.all(files.map(async name=>{const sql=(await readFile(new URL(name,directory),'utf8')).replaceAll('\r\n','\n');return {name,sql,checksum:createHash('sha256').update(sql).digest('hex')};}));
+ return DB.migration(async connection=>{
+  const [version]=await connection.query('SELECT VERSION() AS version');
+  if(/mariadb/i.test(version[0].version)||Number(version[0].version.split('.')[0])<8)throw new Error('Use MySQL 8.0.19+ (8.4 recommended).');
+  await connection.query("CREATE TABLE IF NOT EXISTS abdiajar_mysql_migrations(name VARCHAR(100) PRIMARY KEY,checksum CHAR(64) NOT NULL,state VARCHAR(12) NOT NULL,applied_at VARCHAR(40)) ENGINE=InnoDB");
+  await connection.query('CREATE TABLE IF NOT EXISTS abdiajar_mysql_migration_steps(name VARCHAR(100) NOT NULL,position INT NOT NULL,PRIMARY KEY(name,position)) ENGINE=InnoDB');
+  const [existing]=await connection.query('SELECT name,checksum,state FROM abdiajar_mysql_migrations');
+  if(!existing.length){
+   const [tables]=await connection.query("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('members','students','courses')");
+   if(tables.length)throw new Error('This database already contains application tables without migration history. Use a new empty database.');
+  }
+  const applied=new Map(existing.map(row=>[row.name,row])),added=[];
+  for(const {name,sql,checksum} of migrations){
+   const previous=applied.get(name);
+   if(previous&&previous.checksum!==checksum)throw new Error('An applied MySQL migration has changed: '+name);
+   if(previous?.state==='applied')continue;
+   if(!previous)await connection.execute("INSERT INTO abdiajar_mysql_migrations(name,checksum,state) VALUES(?,?,'running')",[name,checksum]);
+   const [completed]=await connection.execute('SELECT position FROM abdiajar_mysql_migration_steps WHERE name=?',[name]);
+   const done=new Set(completed.map(row=>row.position));
+   const statements=sql.split('--> statement-breakpoint').map(part=>part.replace(/^\s*--[^\n]*$/gm,'').trim()).filter(Boolean);
+   for(let position=0;position<statements.length;position++){
+    if(done.has(position))continue;
+    const statement=statements[position],trigger=statement.match(/^CREATE TRIGGER `([a-z0-9_]+)`/i);
+    // MySQL DDL commits implicitly. Resume interrupted migrations statement by statement.
+    if(trigger)await connection.query('DROP TRIGGER IF EXISTS `'+trigger[1]+'`');
+    try{await connection.query(statement);}catch(error){throw new Error(`MySQL migration ${name}, statement ${position+1}: ${error.message}`,{cause:error});}
+    await connection.execute('INSERT INTO abdiajar_mysql_migration_steps(name,position) VALUES(?,?)',[name,position]);
+   }
+   await connection.execute("UPDATE abdiajar_mysql_migrations SET state='applied',applied_at=? WHERE name=?",[new Date().toISOString(),name]);
+   added.push(name);
+  }
+  return added;
+ });
+}
