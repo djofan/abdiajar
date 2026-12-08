@@ -38,7 +38,7 @@ export function mysqlConfig(env=process.env){
  if(insecure&&(!local||env.VERCEL))throw new Error('Disabling MySQL TLS is only permitted for loopback development.');
  const limit=Number(env.MYSQL_CONNECTION_LIMIT||3);
  if(!Number.isInteger(limit)||limit<1||limit>10)throw new Error('MYSQL_CONNECTION_LIMIT must be between 1 and 10.');
- return {host:target.hostname.replace(/^\[|\]$/g,''),port:Number(target.port||3306),user:decodeURIComponent(target.username),password:decodeURIComponent(target.password),database,charset:'utf8mb4',connectionLimit:limit,maxIdle:1,idleTimeout:30000,waitForConnections:true,queueLimit:50,connectTimeout:15000,enableKeepAlive:true,decimalNumbers:true,supportBigNumbers:true,bigNumberStrings:false,multipleStatements:false,flags:'-FOUND_ROWS',ssl:insecure?undefined:{rejectUnauthorized:true,...(env.MYSQL_SSL_CA?{ca:env.MYSQL_SSL_CA.replaceAll('\\n','\n')}:{})}};
+ return {host:target.hostname.replace(/^\[|\]$/g,''),port:Number(target.port||3306),user:decodeURIComponent(target.username),password:decodeURIComponent(target.password),database,charset:'utf8mb4',connectionLimit:limit,maxIdle:1,idleTimeout:30000,waitForConnections:true,queueLimit:50,connectTimeout:15000,enableKeepAlive:true,decimalNumbers:true,supportBigNumbers:true,bigNumberStrings:false,multipleStatements:false,flags:'-FOUND_ROWS',ssl:insecure?undefined:{rejectUnauthorized:true,verifyIdentity:true,...(env.MYSQL_SSL_CA?{ca:env.MYSQL_SSL_CA.replaceAll('\\n','\n')}:{})}};
 }
 
 export function createMysqlDatabase(env=process.env){

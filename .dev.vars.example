@@ -6,7 +6,4 @@ AUTH_LOCAL_HTTP=true
 AUTH_BOOTSTRAP_TOKEN_HASH=
 AUTH_BOOTSTRAP_EXPIRES_AT=
 
-# Opsional: pembayaran paket otomatis melalui Midtrans. Rahasia hanya di server.
-MIDTRANS_SERVER_KEY=
-MIDTRANS_SIGNATURE_SECRET_KEY=
-MIDTRANS_IS_PRODUCTION=false
+# Pembayaran siswa dan fee tutor dicatat manual; key gateway tidak diperlukan.

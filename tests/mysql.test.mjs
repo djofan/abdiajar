@@ -11,7 +11,7 @@ import {handleApi} from '../server/api.mjs';
 const integration={skip:!process.env.MYSQL_TEST_URL};
 
 test('MySQL uses verified TLS for hosting and only permits plaintext on local development',()=>{
- const config=mysqlConfig({MYSQL_URL:'mysql://account:p%40ss@db.example/abdiajar'});assert.equal(config.ssl.rejectUnauthorized,true);assert.equal(config.password,'p@ss');assert.equal(config.multipleStatements,false);
+ const config=mysqlConfig({MYSQL_URL:'mysql://account:p%40ss@db.example/abdiajar'});assert.equal(config.ssl.rejectUnauthorized,true);assert.equal(config.ssl.verifyIdentity,true);assert.equal(config.password,'p@ss');assert.equal(config.multipleStatements,false);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@db.example/app',MYSQL_SSL_MODE:'disabled'}),/loopback/);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@localhost/app',MYSQL_SSL_MODE:'disabled',VERCEL:'1'}),/loopback/);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@localhost/app',MYSQL_CONNECTION_LIMIT:'100'}),/between/);

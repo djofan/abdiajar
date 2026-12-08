@@ -7,7 +7,8 @@ export async function migrateMysql(DB,directory=new URL('../db/mysql/',import.me
  const migrations=await Promise.all(files.map(async name=>{const sql=(await readFile(new URL(name,directory),'utf8')).replaceAll('\r\n','\n');return {name,sql,checksum:createHash('sha256').update(sql).digest('hex')};}));
  return DB.migration(async connection=>{
   const [version]=await connection.query('SELECT VERSION() AS version');
-  if(/mariadb/i.test(version[0].version)||Number(version[0].version.split('.')[0])<8)throw new Error('Use MySQL 8.0.19+ (8.4 recommended).');
+  const [major,minor,patch]=version[0].version.split('.').map(Number);
+  if(/mariadb/i.test(version[0].version)||major<8||major===8&&minor===0&&patch<19)throw new Error('Use MySQL 8.0.19+ (8.4 recommended).');
   await connection.query("CREATE TABLE IF NOT EXISTS abdiajar_mysql_migrations(name VARCHAR(100) PRIMARY KEY,checksum CHAR(64) NOT NULL,state VARCHAR(12) NOT NULL,applied_at VARCHAR(40)) ENGINE=InnoDB");
   await connection.query('CREATE TABLE IF NOT EXISTS abdiajar_mysql_migration_steps(name VARCHAR(100) NOT NULL,position INT NOT NULL,PRIMARY KEY(name,position)) ENGINE=InnoDB');
   const [existing]=await connection.query('SELECT name,checksum,state FROM abdiajar_mysql_migrations');
