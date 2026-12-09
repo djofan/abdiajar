@@ -237,7 +237,7 @@ async function click(event){const skip=event.target.closest('.skip-link');if(ski
  if(a==='toggle-password'){const input=target.closest('.password-input').querySelector('input'),show=input.type==='password';input.type=show?'text':'password';target.textContent=show?'Sembunyikan':'Lihat';target.setAttribute('aria-pressed',String(show));target.setAttribute('aria-label',(show?'Sembunyikan':'Tampilkan')+' password');return;}
  if(a==='auth-login-view'){authState={mode:'login',token:'',info:null};paintAuth();return;}
  if(a==='auth-forgot'){authState={mode:'forgot'};paintAuth();return;}
- if(a==='logout'||a==='logout-all'){await operation(async()=>{if(exam&&dirty()&&!await saveAnswers())throw new Error('Jawaban belum tersimpan. Sinkronkan sebelum keluar.');await api('auth/'+a,{method:'POST',body:{}});history.replaceState(null,'',location.pathname);showAuth('Anda sudah keluar. Sampai bertemu di langkah berikutnya.');});return;}
+ if(a==='logout'||a==='logout-all'){await operation(async()=>{if(exam&&dirty()&&!await saveAnswers())throw new Error('Jawaban belum tersimpan. Sinkronkan sebelum keluar.');await api('auth/'+a,{method:'POST',body:{}});history.replaceState(null,'',location.pathname);showAuth();});return;}
  if(a==='copy-activation'){const value=$('#activation-link').value;try{await navigator.clipboard.writeText(value);toast('Tautan disalin. Bagikan secara pribadi kepada pemilik akun.');}catch{$('#activation-link').select();toast('Pilih dan salin tautan aktivasi di atas.');}return;}
  if(a==='download-activation'){download('tautan-akun-abdiajar.txt',$('#activation-link').value+'\n\nTautan pribadi sekali pakai, berlaku 24 jam.');return;}
  if(!d)return;
