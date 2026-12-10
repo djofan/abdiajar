@@ -78,6 +78,13 @@
       "when": 1796536091838,
       "tag": "0010_meeting_backup_teachers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796878800000,
+      "tag": "0011_member_contacts",
+      "breakpoints": true
     }
   ]
 }
