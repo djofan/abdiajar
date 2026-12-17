@@ -85,6 +85,13 @@
       "when": 1796878800000,
       "tag": "0011_member_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797465600000,
+      "tag": "0012_student_account_profiles",
+      "breakpoints": true
     }
   ]
 }
