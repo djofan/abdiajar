@@ -24,7 +24,7 @@ function workerFixture(){
 
 test('PWA manifest supplies scoped standalone launch and real PNG icons at the required dimensions',()=>{
  const manifest=JSON.parse(readFileSync(new URL('../public/manifest.webmanifest',import.meta.url),'utf8'));
- assert.equal(manifest.id,'/');assert.equal(manifest.scope,'/');assert.equal(manifest.display,'standalone');assert.equal(manifest.lang,'id');assert.equal(new URL(manifest.start_url,origin).pathname,'/');
+ assert.equal(manifest.id,'/');assert.equal(manifest.scope,'/');assert.equal(manifest.display,'standalone');assert.equal(manifest.lang,'id');assert.equal(new URL(manifest.start_url,origin).pathname,'/admin');
  for(const entry of manifest.icons){const data=readFileSync(new URL('../public'+entry.src,import.meta.url));assert.equal(data.subarray(1,4).toString(),'PNG');const [width,height]=entry.sizes.split('x').map(Number);assert.equal(data.readUInt32BE(16),width);assert.equal(data.readUInt32BE(20),height);}
  assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));assert.deepEqual(manifest.icons.filter(icon=>icon.purpose==='any').map(icon=>icon.sizes).sort(),['192x192','512x512']);
 });
