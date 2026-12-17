@@ -50,7 +50,7 @@ test('Account and pupil forms expose only admin, teacher and student access',asy
  assert.match(html,/name="studentEmail"/);assert.doesNotMatch(html,/parentEmail|orang tua/i);
 });
 
-test('Sidebar navigation changes the route explicitly before an inert mobile menu can cancel anchor activation',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo'?{hash:'#pembayaran'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.equal(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#pembayaran');});
+test('Sidebar navigation changes the route explicitly before an inert mobile menu can cancel anchor activation',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo'?{hash:'#profil'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.equal(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#profil');});
 
 test('Modified navigation clicks retain the browser open-in-new-tab behavior',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={ctrlKey:true,target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo'?{hash:'#pembayaran'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.notEqual(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#ringkasan');});
 
@@ -92,11 +92,11 @@ test('A removed saved pupil selection recovers to the current permitted workspac
 
 
 test('Mobile navigation follows role permissions and highlights the selected page',()=>{
- const data=exampleData(),page=portalFixture({data,hash:'#pembayaran'});let html=page.run('mobileNavigation()');
+ const data=exampleData(),page=portalFixture({data,hash:'#profil'});let html=page.run('mobileNavigation()');
  assert.match(html,/aria-label="Navigasi cepat"/);assert.match(html,/href="#jadwal"/);assert.match(html,/href="#tryout"/);assert.doesNotMatch(html,/href="#akses"|href="#pengaturan"|href="#murid"/);
- assert.match(html,/href="#pembayaran" class="active" aria-current="page"/);
+ assert.match(html,/href="#profil" class="active" aria-current="page"/);
  page.run("d.user.role='teacher'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#laporan"/);assert.match(html,/href="#fee"/);
- page.run("d.user.role='admin'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#fee"/);assert.match(html,/href="#pembayaran"/);
+ page.run("d.user.role='admin'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#fee"/);assert.doesNotMatch(html,/href="#pembayaran"/);
 });
 
 
