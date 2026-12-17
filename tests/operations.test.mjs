@@ -95,7 +95,7 @@ test('Course settings and class details show saved meeting package options inste
  assert.match(html,/name="packageSizes" value="4" checked/);assert.match(html,/name="packageSizes" value="6" checked/);assert.match(html,/name="customPackage"/);assert.doesNotMatch(html,/Pilihan tambahan|Custom selalu tersedia|Perubahan pilihan tidak/);
  await page.event('op-class-form','group');html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/value="course" selected/);assert.match(html,/data-package-settings hidden disabled/);
- await page.event('op-class','group');assert.match(page.nodes.get('#modal-root').innerHTML,/Pilihan paket/);
+ await page.event('op-class','group');assert.match(page.nodes.get('#modal-root').innerHTML,/Jumlah pertemuan/);
 });
 
 test('Registration and renewal use class overrides and retain custom quantities on an existing package',async()=>{
@@ -150,4 +150,12 @@ test('Custom package submission saves only its entered count and rejects invalid
  page.context.submission={kind:'op-course',id:'math',rev:0,v:n=>fields[n]||'',values:{getAll:()=>['4','8','12']}};
  await page.run('ops.submit(submission)');assert.deepEqual(Array.from(writes[0][1].packageSizes),[6]);
  for(const value of ['',0,201,2.5]){fields.customPackageSize=String(value);await assert.rejects(page.run('ops.submit(submission)'),/1–200/);}assert.equal(writes.length,1);
+});
+
+test('Class details emphasize actual student meeting totals and keep configuration copy out of the heading',async()=>{
+ const d=data();d.school.packages[0].total=6;const page=portalFixture({data:d});
+ assert.match(page.run('ops.coursesPage()'),/Lihat kelas/);assert.doesNotMatch(page.run('ops.coursesPage()'),/Buka kelas/);
+ await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/ops-class-status/);assert.match(html,/Jumlah pertemuan/);assert.match(html,/<strong class="ops-package-total">6 pertemuan<\/strong>/);assert.match(html,/<small>3 selesai<\/small>/);
+ assert.doesNotMatch(html,/Kursus → kelas → paket siswa → pertemuan → absensi|<span>Pilihan paket<\/span>/);
 });

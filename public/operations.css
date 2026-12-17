@@ -158,3 +158,5 @@
  .ops-attendance-counts>span{display:block;padding:10px;font-size:13px}
  .ops-attendance-counts strong{display:block;margin-top:4px}
 }
+
+.ops-class-status{margin-bottom:18px}.ops-package-total{font-size:18px;line-height:1.5;color:var(--navy)}
