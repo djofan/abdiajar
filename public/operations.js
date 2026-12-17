@@ -15,12 +15,17 @@ const defaultSizes=[4,8,12];
 const sizesForCourse=p=>Array.isArray(p?.package_sizes)?p.package_sizes:defaultSizes;
 const sizesForClass=c=>Array.isArray(c?.package_sizes)?c.package_sizes:sizesForCourse(courseById(c?.course_id));
 const sizesForPackage=e=>sizesForClass(classById(e?.class_id)||{course_id:e?.program_id});
-const sizesLabel=sizes=>sizes.length?sizes.join(' / ')+' pertemuan + Custom':'Custom (1–200 pertemuan)';
+const sizesLabel=sizes=>sizes.length?sizes.join(' / ')+' pertemuan atau Custom':'Custom (1–200 pertemuan)';
 export const coursePackageLabel=p=>sizesLabel(sizesForCourse(p));
 
 function packageSettings(sizes,{inherited=false}={}){
- const extras=sizes.filter(n=>!defaultSizes.includes(n));
- return `<fieldset class="ops-package-settings" data-package-settings ${inherited?'hidden disabled':''}><legend>Pilihan paket pertemuan</legend><div class="ops-package-presets">${defaultSizes.map(n=>`<label><input type="checkbox" name="packageSizes" value="${n}" ${sizes.includes(n)?'checked':''}><span>${n} pertemuan</span></label>`).join('')}</div>${ui.field('Pilihan tambahan (pisahkan dengan koma)','extraPackageSizes',extras.join(', '),'text','placeholder="Contoh: 6, 10, 16" maxlength="100"')}<p>Pilihan tambahan ikut muncul saat mendaftarkan siswa. Custom selalu tersedia untuk jumlah 1–200 pertemuan. Perubahan pilihan tidak mengubah paket siswa yang sudah aktif.</p></fieldset>`;
+ const custom=sizes.length===1&&!defaultSizes.includes(sizes[0]),options=[...new Set([...defaultSizes,...(custom?[]:sizes)])].sort((a,b)=>a-b);
+ return `<fieldset class="ops-package-settings" data-package-settings ${inherited?'hidden disabled':''}><legend>Pilihan paket pertemuan</legend><div class="ops-package-presets">${options.map(n=>`<label><input type="checkbox" name="packageSizes" value="${n}" ${!custom&&sizes.includes(n)?'checked':''} ${custom?'disabled':''}><span>${n} pertemuan</span></label>`).join('')}<label><input type="checkbox" name="customPackage" value="yes" ${custom?'checked':''}><span>Custom</span></label></div><div data-package-setting-custom ${custom?'':'hidden'}>${ui.field('Jumlah pertemuan custom','customPackageSize',custom?sizes[0]:'','number','required min="1" max="200"'+(custom?'':' disabled'))}</div></fieldset>`;
+}
+function toggleCustomSettings(settings,custom){
+ const box=settings.querySelector('[data-package-setting-custom]'),input=settings.querySelector('[name="customPackageSize"]');
+ box.hidden=!custom;input.disabled=!custom;
+ for(const preset of settings.querySelectorAll('[name="packageSizes"]')){preset.disabled=custom;if(custom)preset.checked=false;}
 }
 
 export function packagePicker(sizes=defaultSizes,total){
@@ -29,13 +34,16 @@ export function packagePicker(sizes=defaultSizes,total){
 }
 
 function submittedSizes(values,v){
- const extra=v('extraPackageSizes'),parts=extra?extra.split(/[\s,;]+/).filter(Boolean):[];
- if(parts.some(n=>!/^\d+$/.test(n)||Number(n)<1||Number(n)>200))throw new Error('Pilihan tambahan harus berupa angka 1–200, dipisahkan koma.');
- return [...new Set([...values.getAll('packageSizes').map(Number),...parts.map(Number)])].sort((a,b)=>a-b);
+ if(v('customPackage')==='yes'){
+  const count=Number(v('customPackageSize'));if(!Number.isInteger(count)||count<1||count>200)throw new Error('Isi jumlah pertemuan custom antara 1–200.');return [count];
+ }
+ const sizes=[...new Set(values.getAll('packageSizes').map(Number))].sort((a,b)=>a-b);
+ if(!sizes.length)throw new Error('Pilih paket pertemuan atau Custom.');return sizes;
 }
 
 export function handleChange(event){
  const target=event.target,f=target.closest('form[data-form]');if(!f)return false;
+ if(target.name==='customPackage'){toggleCustomSettings(f.querySelector('[data-package-settings]'),target.checked);return true;}
  if(target.name==='packageChoice'){
   const custom=f.querySelector('[data-package-custom]'),input=custom?.querySelector('[name="total"]');
   if(custom){custom.hidden=target.value!=='custom';if(input)input.disabled=custom.hidden;}
@@ -46,7 +54,7 @@ export function handleChange(event){
   settings.hidden=inherited;settings.disabled=inherited;
   const course=courseById(f.querySelector('[name="courseId"]')?.value||classById(f.dataset.id)?.course_id);
   copy.textContent='Paket kursus: '+coursePackageLabel(course);copy.hidden=!inherited;
-  if(inherited){const sizes=sizesForCourse(course);for(const input of settings.querySelectorAll('[name="packageSizes"]'))input.checked=sizes.includes(Number(input.value));settings.querySelector('[name="extraPackageSizes"]').value=sizes.filter(n=>!defaultSizes.includes(n)).join(', ');}
+  if(inherited){const sizes=sizesForCourse(course);for(const input of settings.querySelectorAll('[name="packageSizes"]'))input.checked=sizes.includes(Number(input.value));const custom=sizes.length===1&&!defaultSizes.includes(sizes[0]);settings.querySelector('[name="customPackage"]').checked=custom;settings.querySelector('[name="customPackageSize"]').value=custom?sizes[0]:'';toggleCustomSettings(settings,custom);}
   return true;
  }
  if(f.dataset.form==='enrollment'&&target.name==='programId'){

@@ -90,9 +90,9 @@ test('Payroll details open from the server response and lock payment controls af
 
 test('Course settings and class details show saved meeting package options instead of a fixed eight sessions',async()=>{
  const d=data();d.programs[0].package_sizes=[4,6,8,12];d.school.classes[0].package_sizes=null;
- const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/4 \/ 6 \/ 8 \/ 12 pertemuan \+ Custom/);
+ const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/4 \/ 6 \/ 8 \/ 12 pertemuan atau Custom/);
  await page.event('op-course-form','math');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/name="packageSizes" value="4" checked/);assert.match(html,/name="extraPackageSizes"[^>]*value="6"/);
+ assert.match(html,/name="packageSizes" value="4" checked/);assert.match(html,/name="packageSizes" value="6" checked/);assert.match(html,/name="customPackage"/);assert.doesNotMatch(html,/Pilihan tambahan|Custom selalu tersedia|Perubahan pilihan tidak/);
  await page.event('op-class-form','group');html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/value="course" selected/);assert.match(html,/data-package-settings hidden disabled/);
  await page.event('op-class','group');assert.match(page.nodes.get('#modal-root').innerHTML,/Pilihan paket/);
@@ -134,4 +134,20 @@ test('Admin manages schedules and backup assignments inside class management',as
 test('Teacher monitoring retains its upcoming meetings and selectable period',()=>{
  const d=data();d.user.role='teacher';const page=portalFixture({data:d});const html=page.run('ops.meetingsPage()');
  assert.match(html,/Pertemuan mendatang/);assert.match(html,/Tampilkan periode/);assert.match(html,/Riwayat pada periode terpilih/);
+});
+
+test('Custom course package disables and clears presets, and re-enables them when deselected',()=>{
+ const page=portalFixture({data:data()}),presets=[{checked:true,disabled:false},{checked:true,disabled:false},{checked:true,disabled:false}],box={hidden:true},input={disabled:true};
+ const settings={querySelector:s=>s==='[data-package-setting-custom]'?box:input,querySelectorAll:()=>presets},form={querySelector:()=>settings};
+ page.context.customEvent={target:{name:'customPackage',checked:true,closest:()=>form}};
+ assert.equal(page.run('ops.handleChange(customEvent)'),true);assert.equal(box.hidden,false);assert.equal(input.disabled,false);assert.ok(presets.every(p=>!p.checked&&p.disabled));
+ page.context.customEvent.target.checked=false;page.run('ops.handleChange(customEvent)');assert.equal(box.hidden,true);assert.equal(input.disabled,true);assert.ok(presets.every(p=>!p.disabled));
+});
+
+test('Custom package submission saves only its entered count and rejects invalid quantities',async()=>{
+ const page=portalFixture({data:data()}),writes=[];page.context.captureWrite=async(...args)=>writes.push(args);page.run('ops.configureOperations({write:captureWrite})');
+ const fields={customPackage:'yes',customPackageSize:'6',topics:'',name:'Matematika'};
+ page.context.submission={kind:'op-course',id:'math',rev:0,v:n=>fields[n]||'',values:{getAll:()=>['4','8','12']}};
+ await page.run('ops.submit(submission)');assert.deepEqual(Array.from(writes[0][1].packageSizes),[6]);
+ for(const value of ['',0,201,2.5]){fields.customPackageSize=String(value);await assert.rejects(page.run('ops.submit(submission)'),/1–200/);}assert.equal(writes.length,1);
 });
