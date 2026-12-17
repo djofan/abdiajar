@@ -5,7 +5,7 @@ import {portalFixture,exampleData} from './portal-fixture.mjs';
 
 test('Admin can monitor but cannot record attendance, publish or revise reports, close lessons or claim teaching fees',async t=>{
  const f=await fixture();t.after(()=>f.DB.close());
- const classId=await f.create('classes',{courseId:'math',name:'Matematika Raka',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
+ const classId=await f.createLegacyClass({courseId:'math',name:'Matematika Raka',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
  await f.create('classes/'+classId+'/enroll',{studentId:f.student,total:4,rate:0});
  const meeting=await f.create('classes/'+classId+'/meetings',{date:'2099-07-15',time:'10:00',duration:60,mode:'Daring'});
  f.DB.db.prepare("UPDATE class_meetings SET date='2020-01-15' WHERE id=?").run(meeting);
@@ -28,7 +28,7 @@ test('Admin can monitor but cannot record attendance, publish or revise reports,
 
 test('Admin cannot claim teaching attendance even when assigned as a legacy teacher',async t=>{
  const f=await fixture();t.after(()=>f.DB.close());
- const id=await f.create('classes',{courseId:'math',name:'Kelas lama',teacherId:f.owner,kind:'private',capacity:1,feeRate:60000});
+ const id=await f.createLegacyClass({courseId:'math',name:'Kelas lama',teacherId:f.owner,kind:'private',capacity:1,feeRate:60000});
  await f.create('classes/'+id+'/enroll',{studentId:f.student,total:4,rate:0});
  const meeting=await f.create('classes/'+id+'/meetings',{date:'2099-07-15',time:'10:00',duration:60,mode:'Daring'});
  assert.equal((await f.request('admin','meetings/'+meeting+'/teaching-attendance','POST',{confirmed:true,meetingRevision:0})).status,403);
@@ -43,7 +43,7 @@ test('Admin pupil attendance and report screens show no recording controls',()=>
 
 test('Admin class history includes all dates independently of the fee period and excludes other classes',async t=>{
  const f=await fixture();t.after(()=>f.DB.close());
- const cls=await f.create('classes',{courseId:'math',name:'Matematika Raka',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
+ const cls=await f.createLegacyClass({courseId:'math',name:'Matematika Raka',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
  await f.create('classes/'+cls+'/enroll',{studentId:f.student,total:4,rate:0});
  const first=await f.create('classes/'+cls+'/meetings',{date:'2099-07-15',time:'10:00',duration:60,mode:'Daring'});
  const second=await f.create('classes/'+cls+'/meetings',{date:'2099-08-15',time:'10:00',duration:60,mode:'Daring'});

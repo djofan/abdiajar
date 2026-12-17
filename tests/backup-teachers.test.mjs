@@ -6,7 +6,7 @@ import {today} from '../server/domain.mjs';
 async function setup(t){
  const f=await fixture();t.after(()=>f.DB.close());
  const backup=f.DB.db.prepare("SELECT id FROM members WHERE email='teacher2@example.test'").get().id;
- const classId=await f.create('classes',{courseId:'math',name:'Kelas dengan backup',kind:'group',capacity:2,teacherId:f.teacher,feeRate:60000});
+ const classId=await f.createLegacyClass({courseId:'math',name:'Kelas dengan backup',kind:'group',capacity:2,teacherId:f.teacher,feeRate:60000});
  const enrollment=await f.create('classes/'+classId+'/enroll',{studentId:f.student,total:8,rate:75000});
  const peer=await f.create('students',{name:'Peserta grup kedua',grade:'6 SD'});await f.create('classes/'+classId+'/enroll',{studentId:peer,total:4,rate:50000});
  const meeting=await f.create('classes/'+classId+'/meetings',{date:'2099-08-15',time:'10:00',duration:60,mode:'Daring'});

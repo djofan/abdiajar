@@ -11,4 +11,6 @@ export async function fixture(){const DB=new LocalD1(),env={DB,ADMIN_EMAIL:ident
  const teacher=await create('members',{email:identity.teacher[1],name:'Kak Guru',role:'teacher'}),teacher2=await create('members',{email:identity.teacher2[1],name:'Kak Kedua',role:'teacher'});
  const student=await create('students',{name:'Murid A',grade:'6 SD',school:'Sekolah A',studentEmail:identity.student[1]});const other=await create('students',{name:'Murid B',grade:'5 SD',school:'Sekolah B',studentEmail:identity.other[1]});
  const enrollment=await create('enrollments',{studentId:student,programId:'math',teacherId:teacher,total:8,rate:75000}),otherEnrollment=await create('enrollments',{studentId:other,programId:'math',teacherId:teacher2,total:8,rate:90000});
- return {DB,env,request,create,student,other,enrollment,otherEnrollment,teacher,owner};}
+ // Legacy fixtures intentionally have no fixed class plan; new plan API tests use request('admin','classes',...).
+ const createLegacyClass=async b=>{const id=crypto.randomUUID();DB.db.prepare('INSERT INTO tutoring_classes(id,course_id,teacher_id,name,kind,capacity,fee_rate,package_sizes,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(id,b.courseId,b.teacherId,b.name,b.kind||'private',b.kind==='group'?b.capacity:1,b.feeRate||0,b.packageSizes==null?null:JSON.stringify(b.packageSizes),new Date().toISOString());return id;};
+ return {DB,env,request,create,createLegacyClass,student,other,enrollment,otherEnrollment,teacher,owner};}

@@ -43,5 +43,6 @@ export async function mysqlFixture(t){
  const other=await create('students',{name:'Siswa B',grade:'6 SD',school:'Sekolah B',studentEmail:'other@example.test'});
  members.student=(await DB.prepare("SELECT id FROM members WHERE email='kid@example.test'").first()).id;
  members.other=(await DB.prepare("SELECT id FROM members WHERE email='other@example.test'").first()).id;
- return {DB,env,request,create,teacher,backup,student,other,members};
+ const createLegacyClass=async b=>{const id=crypto.randomUUID();await DB.prepare('INSERT INTO tutoring_classes(id,course_id,teacher_id,name,kind,capacity,fee_rate,package_sizes,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,b.courseId,b.teacherId,b.name,b.kind||'private',b.kind==='group'?b.capacity:1,b.feeRate||0,b.packageSizes==null?null:JSON.stringify(b.packageSizes),new Date().toISOString()).run();return id;};
+ return {DB,env,request,create,createLegacyClass,teacher,backup,student,other,members};
 }

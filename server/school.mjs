@@ -54,7 +54,7 @@ export async function schoolData(db,m,params=new URLSearchParams()){
  if(m.role==='student')return null;
  staff(m);const period=periodInput(params),scope=m.role==='teacher',teacherWhere=scope?' AND c.teacher_id=?':'',teacherArgs=scope?[m.id]:[];
  const [classes,packages,meetings,attendance,batches,summary,invoices]=await Promise.all([
-  all(db,`SELECT c.*,p.name AS course_name,m.name AS teacher_name FROM tutoring_classes c JOIN courses p ON p.id=c.course_id LEFT JOIN members m ON m.id=c.teacher_id WHERE 1=1${scope?" AND (c.teacher_id=? OR EXISTS(SELECT 1 FROM class_meetings backup WHERE backup.class_id=c.id AND backup.teacher_id=? AND backup.status<>'cancelled'))":''} ORDER BY c.status,c.name LIMIT 500`,scope?[m.id,m.id]:[]),
+  all(db,`SELECT c.*,(SELECT count(*) FROM class_meetings x WHERE x.class_id=c.id) AS scheduled_meetings,(SELECT count(*) FROM class_meetings x WHERE x.class_id=c.id AND x.status='done') AS completed_meetings,p.name AS course_name,m.name AS teacher_name FROM tutoring_classes c JOIN courses p ON p.id=c.course_id LEFT JOIN members m ON m.id=c.teacher_id WHERE 1=1${scope?" AND (c.teacher_id=? OR EXISTS(SELECT 1 FROM class_meetings backup WHERE backup.class_id=c.id AND backup.teacher_id=? AND backup.status<>'cancelled'))":''} ORDER BY c.status,c.name LIMIT 500`,scope?[m.id,m.id]:[]),
   all(db,`${packageSelect} WHERE 1=1${teacherWhere} ORDER BY s.active DESC,s.name,e.cycle DESC LIMIT 2500`,teacherArgs),
   all(db,`${meetingSelect} WHERE x.date BETWEEN ? AND ?${scope?' AND (x.teacher_id=? OR c.teacher_id=?)':''} ORDER BY x.date DESC,x.time DESC LIMIT 1000`,[period.from,period.to,...(scope?[m.id,m.id]:[])]),
   all(db,`SELECT a.*,x.date,x.time,x.scheduled_teacher_id,c.name AS class_name,c.kind,m.name AS teacher_name,planned.name AS scheduled_teacher_name,
@@ -78,15 +78,25 @@ async function attachFuture(db,enrollment,extra=[]){
 }
 
 async function createMeeting(db,m,c,b){
+ if(c.meeting_total!=null)fail(409,'Jumlah pertemuan kelas sudah ditetapkan. Gunakan daftar pertemuan untuk menjadwalkan ulang.');
  if(c.status!=='active'||!c.teacher_id)fail(409,'Aktifkan kelas dan tentukan pengajar terlebih dahulu.');
  const id=key(b),existing=await one(db,'SELECT id,class_id FROM class_meetings WHERE id=?',[id]);if(existing){if(existing.class_id!==c.id)fail(409,'Identitas pertemuan sudah digunakan.');return {ok:true,id};}
  const s=scheduleInput(b),roster=await all(db,`${packageSelect} WHERE e.class_id=? AND e.status='active' AND e.closed_at IS NULL AND s.active=1 ORDER BY s.name`,[c.id]);
  const eligible=roster.filter(e=>e.reserved<e.total);if(!eligible.length)fail(409,'Tidak ada paket aktif dengan slot tersedia. Tambahkan siswa atau perpanjang paket terlebih dahulu.');
- const commands=[statement(db,'INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,meeting,location,note,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',[id,c.id,c.teacher_id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,m.id,stamp()])];
+ const commands=[statement(db,'INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,meeting,location,note,created_by,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutoring_classes WHERE id=? AND (? IS NULL OR plan_token=?))',[id,c.id,c.teacher_id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,m.id,stamp(),c.id,null,null])];
  for(const e of eligible)commands.push(statement(db,'INSERT INTO sessions(id,enrollment_id,class_meeting_id,date,time,duration,mode,meeting,location,note,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',[uuid(),e.id,id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,m.id,stamp()]));
  commands.push(audit(db,m,'meeting.create',id,`Pertemuan ${c.name} dibuat untuk ${eligible.length} siswa.`));await db.batch(commands);return {ok:true,id};
 }
 
+function planCommands(db,m,c,schedules,roster,token=null){
+ const commands=[];
+ for(const s of schedules){const id=uuid();commands.push(statement(db,'INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,meeting,location,note,created_by,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutoring_classes WHERE id=? AND (? IS NULL OR plan_token=?))',[id,c.id,c.teacher_id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,m.id,stamp(),c.id,token,token]));
+ for(const e of roster)commands.push(statement(db,'INSERT INTO sessions(id,enrollment_id,class_meeting_id,date,time,duration,mode,meeting,location,note,created_by,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM class_meetings WHERE id=?)',[uuid(),e.id,id,s.date,s.time,s.duration,s.mode,s.meeting,s.location,s.note,m.id,stamp(),id]));}
+ return commands;
+}
+function plannedSchedules(value,total){
+ if(!Array.isArray(value)||value.length!==total)fail(400,'Isi seluruh jadwal sesuai jumlah pertemuan kelas.');return value.map(x=>scheduleInput(x));
+}
 async function readyToClose(db,x){
  if(x.status==='cancelled')fail(409,'Pertemuan dibatalkan.');
  if(wibTimestamp(x.date,x.time)+x.duration*60000>Date.now())fail(409,'Pertemuan baru dapat ditutup setelah waktu mengajarnya berakhir.');
@@ -181,13 +191,26 @@ export async function schoolRoute({db,m,url,method,parts,b}){
   if(method==='POST'&&!id){
    admin(m);const classId=key(b),courseId=text(b.courseId,'Kursus',100);if(!await one(db,'SELECT id FROM courses WHERE id=? AND active=1',[courseId]))fail(400,'Pilih kursus aktif.');
    const kind=choice(b.kind,['private','group'],'Jenis kelas'),capacity=kind==='private'?1:integer(b.capacity,'Kapasitas grup',2,50);
-   const sizes=b.packageSizes==null?null:JSON.stringify(validatePackageSizes(b.packageSizes));
-   await db.batch([statement(db,'INSERT INTO tutoring_classes(id,course_id,teacher_id,name,kind,capacity,fee_rate,package_sizes,created_at) VALUES(?,?,?,?,?,?,?,?,?)',[classId,courseId,await teacher(db,b.teacherId),text(b.name,'Nama kelas',120),kind,capacity,integer(b.feeRate,'Fee tutor per pertemuan',0,10000000),sizes,stamp()]),audit(db,m,'class.create',classId,'Kelas privat/grup dan pilihan paket ditambahkan.')]);return {ok:true,id:classId};
+   const total=integer(b.meetingTotal,'Jumlah pertemuan kelas',1,200),schedules=plannedSchedules(b.meetings,total),teacherId=await teacher(db,b.teacherId);
+   const pupils=b.studentIds;if(!Array.isArray(pupils)||!pupils.length||pupils.length>capacity||new Set(pupils).size!==pupils.length)fail(400,'Pilih siswa sesuai kapasitas kelas.');
+   for(const pupil of pupils)if(!await one(db,'SELECT id FROM students WHERE id=? AND active=1',[pupil]))fail(400,'Pilih siswa aktif.');
+   const roster=pupils.map(studentId=>({id:uuid(),studentId})),commands=[statement(db,'INSERT INTO tutoring_classes(id,course_id,teacher_id,name,kind,capacity,fee_rate,package_sizes,meeting_total,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',[classId,courseId,teacherId,text(b.name,'Nama kelas',120),kind,capacity,integer(b.feeRate,'Fee tutor per pertemuan',0,10000000),JSON.stringify([total]),total,stamp()])];
+   for(const e of roster)commands.push(statement(db,"INSERT INTO enrollments(id,student_id,program_id,class_id,teacher_id,total,rate,status,cycle,created_at) VALUES(?,?,?,?,?,?,0,'active',1,?)",[e.id,e.studentId,courseId,classId,teacherId,total,stamp()]));
+   commands.push(...planCommands(db,m,{id:classId,teacher_id:teacherId},schedules,roster),audit(db,m,'class.create',classId,'Kelas, siswa, dan seluruh jadwal pertemuan dibuat.'));await db.batch(commands);return {ok:true,id:classId};
   }
   const c=await classAccess(db,m,id);
   if(method==='GET'&&sub==='meeting-history'){
    admin(m);const meetings=await all(db,`${meetingSelect} WHERE x.class_id=? ORDER BY x.date DESC,x.time DESC,x.id`,[id]);
    return {classId:id,meetings};
+  }
+  if(method==='POST'&&sub==='complete-plan'){
+   admin(m);const existing=await one(db,'SELECT count(*) AS n FROM class_meetings WHERE class_id=?',[id]);
+   const total=integer(c.meeting_total,'Jumlah pertemuan kelas',1,200),missing=total-existing.n;if(missing<=0)fail(409,'Seluruh pertemuan kelas sudah dijadwalkan.');
+   const schedules=plannedSchedules(b.meetings,missing),roster=await all(db,"SELECT id FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL",[id]);
+   const nonce=uuid(),lock=statement(db,'UPDATE tutoring_classes SET revision=revision+1,plan_token=? WHERE id=? AND revision=? AND (SELECT count(*) FROM class_meetings WHERE class_id=?)=?',[nonce,id,revision(b),id,existing.n]);
+   // A stale plan must fail before any additional meeting is inserted.
+   const commands=[lock,...planCommands(db,m,c,schedules,roster,nonce)];
+   if(c.revision!==revision(b))fail(409,'Kelas sudah berubah. Muat ulang.','conflict');const results=await db.batch(commands);if(!results[0].meta?.changes)fail(409,'Jadwal kelas sudah berubah. Muat ulang.','conflict');await audit(db,m,'class.complete-plan',id,'Jadwal kelas dilengkapi.').run();return {ok:true,id};
   }
   if(method==='PATCH'&&!sub){
    admin(m);const teacherId=await teacher(db,b.teacherId),kind=choice(b.kind,['private','group'],'Jenis kelas'),capacity=kind==='private'?1:integer(b.capacity,'Kapasitas grup',2,50),status=choice(b.status,['active','paused'],'Status kelas');
@@ -200,13 +223,14 @@ export async function schoolRoute({db,m,url,method,parts,b}){
   }
   if(method==='POST'&&sub==='enroll'){
    admin(m);if(c.status!=='active')fail(409,'Kelas sedang dijeda.');const pupil=await one(db,'SELECT * FROM students WHERE id=? AND active=1',[text(b.studentId,'Siswa',100)]);if(!pupil)fail(400,'Pilih siswa aktif.');
-   const total=resolvePackageTotal(b,classPackageSizes(c)),rate=integer(b.rate,'Tarif siswa per sesi',0,10000000),enrollmentId=key(b),cycle=(await one(db,'SELECT coalesce(max(cycle),0)+1 AS cycle FROM enrollments WHERE student_id=? AND class_id=?',[pupil.id,id])).cycle;
+   const total=c.meeting_total??resolvePackageTotal(b,classPackageSizes(c));if(c.meeting_total!=null&&b.total!==undefined&&b.total!==total)fail(409,'Jumlah pertemuan siswa harus sama dengan kelas.');const rate=integer(b.rate,'Tarif siswa per sesi',0,10000000),enrollmentId=key(b),cycle=(await one(db,'SELECT coalesce(max(cycle),0)+1 AS cycle FROM enrollments WHERE student_id=? AND class_id=?',[pupil.id,id])).cycle;
    const e={id:enrollmentId,class_id:id,total};const commands=await attachFuture(db,e,[statement(db,"INSERT INTO enrollments(id,student_id,program_id,class_id,teacher_id,total,rate,status,cycle,created_at) VALUES(?,?,?,?,?,?,?,'active',?,?)",[enrollmentId,pupil.id,c.course_id,id,c.teacher_id,total,rate,cycle,stamp()])]);commands.push(audit(db,m,'package.create',enrollmentId,'Paket siswa diaktifkan dan ditautkan ke pertemuan mendatang.'));await db.batch(commands);return {ok:true,id:enrollmentId};
   }
   if(method==='POST'&&sub==='meetings')return createMeeting(db,m,c,b);
  }
  if(resource==='packages'&&method==='PATCH'){
   admin(m);const e=await one(db,`${packageSelect} WHERE e.id=?`,[id]);if(!e)fail(404,'Paket siswa tidak ditemukan.');if(e.closed_at)fail(409,'Paket lama dikunci setelah diperpanjang.');
+  if(e.class_id){const c=await classAccess(db,m,e.class_id);if(c.meeting_total!=null)fail(409,'Jumlah pertemuan mengikuti kelas dan tidak dapat diubah per siswa.');}
   const total=integer(b.total,'Jumlah pertemuan',1,200),rate=integer(b.rate,'Tarif siswa per sesi',0,10000000),billed=await one(db,"SELECT coalesce(sum(quantity),0) AS quantity FROM invoices WHERE enrollment_id=? AND status<>'void'",[id]);
   if(total<e.completed||total<e.reserved||total<billed.quantity)fail(409,'Jumlah paket tidak boleh lebih kecil dari sesi terpakai, terjadwal, atau sudah ditagihkan.');
   return guarded(db,m,'UPDATE enrollments SET total=?,rate=?,revision=revision+1 WHERE id=? AND revision=? AND closed_at IS NULL',[total,rate,id,revision(b)],'package.update',id,'Jumlah dan tarif paket diperbarui; tagihan lama tetap menggunakan nominal semula.');
@@ -248,6 +272,7 @@ export async function schoolRoute({db,m,url,method,parts,b}){
 export async function renewPackage(db,m,enrollmentId,b){
  admin(m);const e=await one(db,`${packageSelect} WHERE e.id=?`,[enrollmentId]);if(!e)fail(404,'Paket tidak ditemukan.');
  if(e.revision!==revision(b))fail(409,'Paket telah berubah. Muat ulang.','conflict');
+ if(e.class_id&&(await classAccess(db,m,e.class_id)).meeting_total!=null)fail(409,'Buat kelas lanjutan untuk siklus pertemuan berikutnya.');
  if(!e.student_active||e.closed_at||e.renewal_id||e.status!=='active'||e.completed<e.total)fail(409,'Perpanjangan membuat paket baru setelah seluruh sesi paket aktif selesai.');
  const id=key(b),existing=await one(db,'SELECT id FROM enrollments WHERE id=?',[id]);if(existing)return {ok:true,id};
  const total=resolvePackageTotal(b,readPackageSizes(e.class_package_sizes??e.course_package_sizes)),rate=integer(b.rate,'Tarif siswa per sesi',0,10000000);

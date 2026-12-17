@@ -5,7 +5,7 @@ import {fixture} from './api-fixture.mjs';
 async function setup(t,sizes=[4,8,12]){
  const f=await fixture();t.after(()=>f.DB.close());
  const course=await f.create('courses',{name:'Paket pilihan',packageSizes:sizes});
- const classId=await f.create('classes',{courseId:course,name:'Kelas grup pilihan',kind:'group',capacity:2,teacherId:f.teacher,feeRate:60000});
+ const classId=await f.createLegacyClass({courseId:course,name:'Kelas grup pilihan',kind:'group',capacity:2,teacherId:f.teacher,feeRate:60000});
  const school=async()=> (await f.request('admin','school')).data;
  const editCourse=async(packageSizes,extra={})=>{
   const p=(await f.request('admin','bootstrap')).data.programs.find(p=>p.id===course);

@@ -94,21 +94,13 @@ test('Course settings and class details show saved meeting package options inste
  await page.event('op-course-form','math');html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/name="packageSizes" value="4" checked/);assert.match(html,/name="packageSizes" value="6" checked/);assert.match(html,/name="customPackage"/);assert.doesNotMatch(html,/Pilihan tambahan|Custom selalu tersedia|Perubahan pilihan tidak/);
  await page.event('op-class-form','group');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/value="course" selected/);assert.match(html,/data-package-settings hidden disabled/);
+ assert.match(html,/Jumlah tetap/);assert.doesNotMatch(html,/name="packageSource"/);
  await page.event('op-class','group');assert.match(page.nodes.get('#modal-root').innerHTML,/Jumlah pertemuan/);
 });
 
-test('Registration and renewal use class overrides and retain custom quantities on an existing package',async()=>{
- const d=data();d.school.classes[0].package_sizes=[6,12];d.students.push({id:'new-pupil',name:'Murid baru',active:1});
- const page=portalFixture({data:d});await page.event('op-package-form','group');let html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/value="6" selected/);assert.match(html,/value="12"/);assert.doesNotMatch(html,/option value="4"|option value="8"/);assert.match(html,/value="custom"/);
- await page.event('op-renew','package-a');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/value="custom" selected/);assert.match(html,/name="total"[^>]*value="4"/);
- const custom={hidden:true,querySelector:()=>input},input={disabled:true};const form={dataset:{form:'op-package'},querySelector:()=>custom};
- assert.equal(page.run('ops.packagePicker([],7)').includes('value="custom" selected'),true);
- page.context.changeEvent={target:{name:'packageChoice',value:'custom',closest:()=>form}};
- page.run('ops.handleChange(changeEvent)');assert.equal(custom.hidden,false);assert.equal(input.disabled,false);
- page.context.changeEvent.target.value='12';page.run('ops.handleChange(changeEvent)');assert.equal(custom.hidden,true);assert.equal(input.disabled,true);
+test('Class participant registration follows the fixed class total without package choices',async()=>{
+ const d=data();d.school.classes[0].meeting_total=6;d.students.push({id:'new-pupil',name:'Aisyah Putri',active:1});const page=portalFixture({data:d});await page.event('op-student-form','group');const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/name="total" value="6"/);assert.match(html,/Jumlah pertemuan mengikuti kelas: 6/);assert.doesNotMatch(html,/name="packageChoice"|name="packageSizes"/);
 });
 
 test('Admin can assign a backup with its own meeting fee; primary tutor cannot record or claim that meeting',async()=>{
@@ -123,13 +115,10 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  assert.match(html,/data-action="op-attendance"/);assert.match(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
 });
 
-test('Admin manages schedules and backup assignments inside class management',async()=>{
- const d=data();d.school.upcoming=[{id:'planned',class_id:'group',status:'scheduled',date:'2099-01-01',time:'10:00'}];
- const page=portalFixture({data:d});await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
- for(const action of ['op-class-assignment','op-class-edit-meeting','op-class-cancel-meeting'])assert.match(html,new RegExp('data-action="'+action+'"'));
- assert.doesNotMatch(html,/data-action="op-(attendance|lesson|claim-form)"/);
+test('Class detail opens meeting management instead of adding individual meetings or packages',async()=>{
+ const d=data();d.school.classes[0].meeting_total=6;const page=portalFixture({data:d});await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/data-action="op-class-schedule"/);assert.doesNotMatch(html,/Tambah pertemuan|Tambah paket siswa|Paket dan sisa sesi siswa|Ubah paket/);
 });
-
 
 test('Teacher monitoring retains its upcoming meetings and selectable period',()=>{
  const d=data();d.user.role='teacher';const page=portalFixture({data:d});const html=page.run('ops.meetingsPage()');
@@ -153,9 +142,16 @@ test('Custom package submission saves only its entered count and rejects invalid
 });
 
 test('Class details emphasize actual student meeting totals and keep configuration copy out of the heading',async()=>{
- const d=data();d.school.packages[0].total=6;const page=portalFixture({data:d});
+ const d=data();d.school.packages[0].total=6;d.school.classes[0].meeting_total=6;d.school.classes[0].completed_meetings=2;const page=portalFixture({data:d});
  assert.match(page.run('ops.coursesPage()'),/Lihat kelas/);assert.doesNotMatch(page.run('ops.coursesPage()'),/Buka kelas/);
  await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/ops-class-status/);assert.match(html,/Jumlah pertemuan/);assert.match(html,/<strong class="ops-package-total">6 pertemuan<\/strong>/);assert.match(html,/<small>3 selesai<\/small>/);
+ assert.match(html,/ops-class-status/);assert.match(html,/Jumlah pertemuan/);assert.match(html,/<strong class="ops-package-total">2\/6 pertemuan<\/strong>/);assert.doesNotMatch(html,/Paket dan sisa sesi siswa/);
  assert.doesNotMatch(html,/Kursus → kelas → paket siswa → pertemuan → absensi|<span>Pilihan paket<\/span>/);
+});
+
+
+test('New classes request every schedule and participant together; monitoring stays separate from rescheduling',async()=>{
+ const d=data();d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:[{id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,participants:2,status:'scheduled'}]})});
+ await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas dan seluruh pertemuan/);
+ await page.event('op-class-schedule','group');html=page.run('ops.classSchedulesPage()');assert.match(html,/Jadwalkan ulang/);assert.doesNotMatch(page.run('ops.meetingsPage()'),/Jadwalkan ulang/);
 });

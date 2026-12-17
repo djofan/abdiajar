@@ -55,7 +55,7 @@ test('MySQL migrations are repeatable and failed batches roll back both business
 });
 
 test('MySQL protects fee ownership, immutable payouts, package limits and concurrent schedules without relying on API prechecks',integration,async t=>{
- const f=await mysqlFixture(t),classId=await f.create('classes',{courseId:'math',name:'Guarded class',teacherId:f.teacher,kind:'group',capacity:2,feeRate:60000});
+ const f=await mysqlFixture(t),classId=await f.createLegacyClass({courseId:'math',name:'Guarded class',teacherId:f.teacher,kind:'group',capacity:2,feeRate:60000});
  const enrollment=await f.create('classes/'+classId+'/enroll',{studentId:f.student,packageChoice:'4',rate:75000});
  const meeting=await f.create('classes/'+classId+'/meetings',{date:'2099-10-01',time:'10:00',duration:60,mode:'Daring'});
  assert.equal(await f.DB.prepare('SELECT scheduled_teacher_id FROM class_meetings WHERE id=?').bind(meeting).first('scheduled_teacher_id'),f.teacher);
@@ -84,7 +84,7 @@ test('MySQL protects fee ownership, immutable payouts, package limits and concur
  ]),/Package capacity exceeded/);
  assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM class_meetings WHERE id='legacy-overflow-session'").first('n'),0);
  assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM audit_log WHERE id='overflow-audit'").first('n'),0);
- const backupClass=await f.create('classes',{courseId:'math',name:'Other tutor',teacherId:f.backup,kind:'private',capacity:1,feeRate:60000});
+ const backupClass=await f.createLegacyClass({courseId:'math',name:'Other tutor',teacherId:f.backup,kind:'private',capacity:1,feeRate:60000});
  const backupEnrollment=await f.create('classes/'+backupClass+'/enroll',{studentId:f.student,packageChoice:'4',rate:75000});
  await assert.rejects(f.DB.batch([
   f.DB.prepare("INSERT INTO class_meetings(id,class_id,teacher_id,date,time,duration,mode,created_by,created_at) VALUES('student-collision',?,?,'2099-10-03','10:30',60,'Daring','owner-member',?)").bind(backupClass,f.backup,new Date().toISOString()),
@@ -94,7 +94,7 @@ test('MySQL protects fee ownership, immutable payouts, package limits and concur
 });
 
 test('MySQL group backup attendance, daily reports, manual bills and tutor payout work with correct ownership',integration,async t=>{
- const f=await mysqlFixture(t),classId=await f.create('classes',{courseId:'math',name:'Grup A',teacherId:f.teacher,kind:'group',capacity:2,feeRate:60000});
+ const f=await mysqlFixture(t),classId=await f.createLegacyClass({courseId:'math',name:'Grup A',teacherId:f.teacher,kind:'group',capacity:2,feeRate:60000});
  const a=await f.create('classes/'+classId+'/enroll',{studentId:f.student,packageChoice:'4',rate:75000});
  const b=await f.create('classes/'+classId+'/enroll',{studentId:f.other,packageChoice:'8',rate:50000});
  const x=await f.create('classes/'+classId+'/meetings',{date:'2099-07-15',time:'10:00',duration:60,mode:'Daring'});
@@ -156,8 +156,21 @@ test('MySQL saves and grades tryouts server-side and rejects access by other pup
 });
 
 test('Concurrent MySQL admissions cannot exceed one available class slot',integration,async t=>{
- const f=await mysqlFixture(t),classId=await f.create('classes',{courseId:'math',name:'Privat satu tempat',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
+ const f=await mysqlFixture(t),classId=await f.createLegacyClass({courseId:'math',name:'Privat satu tempat',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
  const results=await Promise.all([f.student,f.other].map(studentId=>f.request('admin','classes/'+classId+'/enroll','POST',{studentId,total:4,rate:50000})));
  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
  assert.equal(await f.DB.prepare("SELECT count(*) AS n FROM enrollments WHERE class_id=? AND status='active'").bind(classId).first('n'),1);
+});
+
+
+test('MySQL fixed class plans create equal group totals and all sessions atomically',integration,async t=>{
+ const f=await mysqlFixture(t),meetings=Array.from({length:6},(_,i)=>({date:'2099-09-'+String(i+1).padStart(2,'0'),time:'10:00',duration:60,mode:'Daring'}));
+ const id=await f.create('classes',{courseId:'math',name:'Grup Raka dan Aisyah',teacherId:f.teacher,kind:'group',capacity:2,feeRate:65000,meetingTotal:6,studentIds:[f.student,f.other],meetings});
+ const rows=(await f.DB.prepare('SELECT total FROM enrollments WHERE class_id=?').bind(id).all()).results;assert.deepEqual(rows.map(r=>r.total),[6,6]);
+ assert.equal((await f.DB.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').bind(id).first()).n,6);
+ const first=(await f.request('admin','classes/'+id+'/meeting-history')).data.meetings[0];
+ assert.equal((await f.request('admin','meetings/'+first.id,'PATCH',{action:'edit',...meetings[0],date:'2099-10-01',revision:0})).status,200);
+ assert.equal((await f.request('admin','classes/'+id+'/complete-plan','POST',{meetings,revision:0})).status,409);
+ const bad=await f.request('admin','classes','POST',{courseId:'math',name:'Bentrok',teacherId:f.teacher,kind:'group',capacity:2,feeRate:65000,meetingTotal:6,studentIds:[f.student,f.other],meetings});assert.equal(bad.status,409);
+ assert.equal((await f.DB.prepare("SELECT count(*) AS n FROM tutoring_classes WHERE name='Bentrok'").first()).n,0);
 });

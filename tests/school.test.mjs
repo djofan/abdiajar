@@ -7,7 +7,7 @@ import {today} from '../server/domain.mjs';
 const future='2099-07-15',past='2020-01-15';
 async function setup(t,{total=4,kind='group',fee=60000}={}){
  const f=await fixture();t.after(()=>f.DB.close());
- const classId=await f.create('classes',{courseId:'math',name:'Matematika Kelompok A',teacherId:f.teacher,kind,capacity:kind==='private'?1:2,feeRate:fee});
+ const classId=await f.createLegacyClass({courseId:'math',name:'Matematika Kelompok A',teacherId:f.teacher,kind,capacity:kind==='private'?1:2,feeRate:fee});
  const a=await f.create('classes/'+classId+'/enroll',{studentId:f.student,total,rate:75000});
  const b=kind==='group'?await f.create('classes/'+classId+'/enroll',{studentId:f.other,total:8,rate:55000}):null;
  return {...f,classId,a,b};
@@ -45,10 +45,10 @@ test('Class capacity, teacher collisions, pupil collisions, and stale group upda
  const updated=await f.request('teacher','meetings/'+x.id,'PATCH',{action:'edit',date:future,time:'11:00',duration:60,mode:'Daring',revision:0});assert.equal(updated.status,200);
  assert.equal((await f.request('teacher','meetings/'+x.id,'PATCH',{action:'cancel',revision:0})).status,409);
  assert.deepEqual(f.DB.db.prepare('SELECT DISTINCT time FROM sessions WHERE class_meeting_id=?').all(x.id).map(s=>s.time),['11:00']);
- const otherClass=await f.create('classes',{courseId:'sains',name:'IPA',teacherId:f.teacher,kind:'private',feeRate:50000});await f.create('classes/'+otherClass+'/enroll',{studentId:third,total:4,rate:75000});
+ const otherClass=await f.createLegacyClass({courseId:'sains',name:'IPA',teacherId:f.teacher,kind:'private',feeRate:50000});await f.create('classes/'+otherClass+'/enroll',{studentId:third,total:4,rate:75000});
  assert.equal((await f.request('admin','classes/'+otherClass+'/meetings','POST',{date:future,time:'11:30',duration:60,mode:'Daring'})).status,409);
  assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').get(otherClass).n,0);
- const pupilClass=await f.create('classes',{courseId:'sains',name:'IPA kedua',teacherId:f.DB.db.prepare("SELECT id FROM members WHERE email='teacher2@example.test'").get().id,kind:'private',feeRate:50000});await f.create('classes/'+pupilClass+'/enroll',{studentId:f.student,total:4,rate:75000});
+ const pupilClass=await f.createLegacyClass({courseId:'sains',name:'IPA kedua',teacherId:f.DB.db.prepare("SELECT id FROM members WHERE email='teacher2@example.test'").get().id,kind:'private',feeRate:50000});await f.create('classes/'+pupilClass+'/enroll',{studentId:f.student,total:4,rate:75000});
  assert.equal((await f.request('admin','classes/'+pupilClass+'/meetings','POST',{date:future,time:'11:00',duration:60,mode:'Daring'})).status,409);
  assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').get(pupilClass).n,0);
 });
