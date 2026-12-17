@@ -155,3 +155,10 @@ test('New classes request every schedule and participant together; monitoring st
  await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas dan seluruh pertemuan/);
  await page.event('op-class-schedule','group');html=page.run('ops.classSchedulesPage()');assert.match(html,/Jadwalkan ulang/);assert.doesNotMatch(page.run('ops.meetingsPage()'),/Jadwalkan ulang/);
 });
+
+
+test('Class roster uses a clear student list and only offers adding pupils when capacity remains',async()=>{
+ const d=data();d.school.classes[0].capacity=1;const page=portalFixture({data:d});await page.event('op-class','group');let html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/List siswa/);assert.match(html,/<ul class="ops-student-list">/);assert.match(html,/<li>.*Raka/);assert.doesNotMatch(html,/data-action="op-student-form"|Siswa kelas/);
+ page.run('d.school.classes[0].capacity=2');await page.event('op-class','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-student-form"/);
+});

@@ -162,3 +162,5 @@
 .ops-class-status{margin-bottom:18px}.ops-package-total{font-size:18px;line-height:1.5;color:var(--navy)}
 
 .ops-plan-row{border:1px solid var(--line);border-radius:12px;padding:18px;margin:18px 0}.ops-plan-row legend{font-weight:600;padding:0 8px}.ops-plan-roster{border:1px solid var(--line);padding:16px;border-radius:12px;margin:20px 0}.ops-plan-roster label{display:flex;gap:10px;padding:10px 0;align-items:center}
+
+.ops-student-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.ops-student-list li{display:flex;align-items:center;gap:12px;padding:14px 16px;color:var(--navy);overflow-wrap:anywhere}.ops-student-list li+li{border-top:1px solid var(--line)}.ops-student-number{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#edf2ff;color:var(--blue);font-size:13px;flex-shrink:0}
