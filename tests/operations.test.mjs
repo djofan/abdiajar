@@ -151,9 +151,9 @@ test('Class details emphasize actual student meeting totals and keep configurati
 
 
 test('New classes request every schedule and participant together; monitoring stays separate from rescheduling',async()=>{
- const d=data();d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:[{id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,participants:2,status:'scheduled'}]})});
+ const d=data();d.school.classes[0].meeting_total=6;d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:[{id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,participants:2,status:'scheduled'}]})});
  await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas dan seluruh pertemuan/);
- await page.event('op-class-schedule','group');html=page.run('ops.classSchedulesPage()');assert.match(html,/Jadwalkan ulang/);assert.doesNotMatch(page.run('ops.meetingsPage()'),/Jadwalkan ulang/);
+ await page.event('op-class-schedule','group');html=page.run('ops.classSchedulesPage()');assert.match(html,/Jadwalkan ulang/);assert.match(html,/ops-plan-toolbar/);assert.match(html,/ops-meeting-info/);assert.doesNotMatch(page.run('ops.meetingsPage()'),/Jadwalkan ulang/);
 });
 
 
