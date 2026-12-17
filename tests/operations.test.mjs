@@ -25,8 +25,8 @@ test('An empty admin workspace gives a direct start without sample records',()=>
  const page=portalFixture({data:d}),html=page.run('dashboard()');
  assert.match(html,/Mulai dari data siswa/);assert.match(html,/data-action="student-form"/);assert.match(html,/Belum ada pertemuan mendatang/);assert.doesNotMatch(html,/QA|Demo|hero/);
  const nav=page.run("sidebarLinks(navItems(),'ringkasan',0)");
- assert.doesNotMatch(nav,/<details|Menu lainnya/);assert.match(nav,/Akun & Akses/);assert.match(nav,/Pengaturan/);
- assert.ok(nav.indexOf('href="#murid"')<nav.indexOf('href="#pengaturan"'));
+ assert.doesNotMatch(nav,/<details|Menu lainnya|Materi Belajar|Pengaturan/);assert.match(nav,/Akun & Akses/);
+ assert.ok(nav.indexOf('href="#murid"')<nav.indexOf('href="#akses"'));
 });
 
 test('Teacher overview uses all own assignments rather than the selected pupil',()=>{

@@ -97,7 +97,7 @@ function attendanceCSV(){
  download('absensi-abdiajar.csv',rows.map(row=>row.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
 function navItems(){
- if(isAdmin())return [['ringkasan','Beranda','grid'],['murid','Siswa','users'],['kursus','Kursus & Kelas','book'],['pertemuan','Absensi & Laporan','calendar'],['pembayaran','Pembayaran','wallet'],['fee','Tutor & Fee','wallet'],['laporan','Laporan Harian','book'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','chart'],['materi','Materi Belajar','folder'],['akses','Akun & Akses','lock'],['pengaturan','Pengaturan','target']];
+ if(isAdmin())return [['ringkasan','Beranda','grid'],['murid','Siswa','users'],['kursus','Kursus & Kelas','book'],['pertemuan','Absensi & Laporan','calendar'],['pembayaran','Pembayaran','wallet'],['fee','Tutor & Fee','wallet'],['laporan','Laporan Harian','book'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','chart'],['akses','Akun & Akses','lock']];
  if(isStaff())return [['ringkasan','Beranda','grid'],['pertemuan','Absensi & Laporan','calendar'],['kursus','Kelas Saya','book'],['fee','Fee Saya','wallet'],['laporan','Laporan Harian','book'],['murid','Siswa Saya','users'],['jadwal','Jadwal per Siswa','calendar'],['absensi','Absensi per Siswa','users'],['pembayaran','Pembayaran Siswa','wallet'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','chart'],['materi','Materi Belajar','folder']];
  return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['kelas','Paket Saya','book'],['laporan','Laporan Belajar','book'],['pembayaran','Pembayaran','wallet'],['tryout','Tryout','exam'],['absensi','Riwayat Absensi','users'],['perkembangan','Perkembangan','chart'],['materi','Materi Belajar','folder']];
 }
