@@ -102,9 +102,8 @@ function navItems(){
  return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['kelas','Paket Saya','book'],['laporan','Laporan Belajar','book'],['pembayaran','Pembayaran','wallet'],['tryout','Tryout','exam'],['absensi','Riwayat Absensi','users'],['perkembangan','Perkembangan','chart'],['materi','Materi Belajar','folder']];
 }
 function sidebarLinks(nav,current,pending){
- const primaryCount=isAdmin()?6:isStaff()?4:6,main=nav.slice(0,primaryCount),more=nav.slice(primaryCount);
  const link=([id,label,image])=>`<a href="#${id}" class="${id===current?'active':''}" ${id===current?'aria-current="page"':''}>${icon(image)}${label}${id==='pembayaran'&&pending?`<span class="nav-badge">${pending}</span>`:''}</a>`;
- return main.map(link).join('')+`<details class="nav-more" ${more.some(([id])=>id===current)?'open':''}><summary>Menu lainnya ${icon('chevron')}</summary><div>${more.map(link).join('')}</div></details>`;
+ return nav.map(link).join('');
 }
 function studentContext(){
  if(isStaff()&&(['kursus','pertemuan','fee','murid','akses','pengaturan'].includes(path())||path()==='ringkasan'||isAdmin()&&path()==='pembayaran'))return `<div class="student-context"><span>${isAdmin()?'Lembaga':'Pengajar'}</span><strong>${path()==='fee'?'Rekap fee tutor':isAdmin()?'Seluruh kelas & siswa':'Kelas yang ditugaskan'}</strong></div>`;
