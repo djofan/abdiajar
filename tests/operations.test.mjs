@@ -115,10 +115,17 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  const d=data(),view={meeting:{id:'backup-meeting',class_id:'group',class_name:'Grup A',kind:'group',status:'scheduled',date:'2020-01-01',time:'10:00',duration:60,teacher_id:'backup',teacher_name:'Tutor Pengganti',class_teacher_id:'primary',scheduled_teacher_id:'primary',scheduled_teacher_name:'Tutor Utama',fee_rate:75000,substitution_note:'Pengajar utama berhalangan',revision:1},roster:[{id:'lesson',student_name:'Raka',attendance:'present',status:'scheduled',report_score:null}],attendance:null};
  d.members=[{id:'primary',name:'Tutor Utama',role:'teacher',active:1},{id:'backup',name:'Tutor Pengganti',role:'teacher',active:1}];
  const page=portalFixture({data:d,fetch:async()=>Response.json(view)});await page.event('op-meeting','backup-meeting');let html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Pengajar bertugas/);assert.match(html,/Tutor Pengganti/);assert.match(html,/Pengajar awal/);assert.match(html,/Atur pengajar \/ backup/);
+ assert.match(html,/Pengajar bertugas/);assert.match(html,/Tutor Pengganti/);assert.match(html,/Pengajar awal/);assert.match(html,/Kelola jadwal di Kursus & Kelas/);assert.doesNotMatch(html,/data-action="op-(attendance|lesson|claim-form|edit-meeting|cancel-meeting|assign-teacher-form)"/);
  await page.event('op-assign-teacher-form','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/name="feeRate"[^>]*value="75000"/);assert.match(html,/value="backup" selected/);assert.match(html,/name="reason"/);
  page.run("d.user.role='teacher';d.user.id='primary'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
  assert.doesNotMatch(html,/data-action="op-attendance"|data-action="op-lesson"|data-action="op-claim-form"|data-action="op-assign-teacher-form"/);
  page.run("d.user.id='backup'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/data-action="op-attendance"/);assert.match(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
+});
+
+test('Admin manages schedules and backup assignments inside class management',async()=>{
+ const d=data();d.school.upcoming=[{id:'planned',class_id:'group',status:'scheduled',date:'2099-01-01',time:'10:00'}];
+ const page=portalFixture({data:d});await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
+ for(const action of ['op-class-assignment','op-class-edit-meeting','op-class-cancel-meeting'])assert.match(html,new RegExp('data-action="'+action+'"'));
+ assert.doesNotMatch(html,/data-action="op-(attendance|lesson|claim-form)"/);
 });

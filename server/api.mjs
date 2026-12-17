@@ -154,9 +154,10 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
    const s=await sessionAccess(db,m,entity,{staff:true}),e=s.enrollment,rev=revision(b);
    if(s.closed_at&&s.status!=='done')fail(409,'Pertemuan sudah ditutup. Riwayat absensi tidak dapat diubah.');
    if(s.class_meeting_id&&!s.class_meeting_id.startsWith('legacy-')&&['edit','cancel','restore'].includes(b.action))fail(409,'Atur jadwal bersama melalui Pertemuan Kelas.');
+   if(['attendance','complete','journal'].includes(b.action)&&(m.role!=='teacher'||s.actual_teacher_id!==m.id))fail(403,'Absensi dan laporan hanya dapat diisi oleh pengajar yang ditugaskan. Admin hanya memantau.','forbidden');
    if(b.action==='attendance'){
     const a=attendanceInput(b,s);
-    return guarded(db,m,"UPDATE sessions SET attendance=?,attendance_note=?,attendance_at=?,attendance_by=?,revision=revision+1 WHERE id=? AND revision=? AND status<>'cancelled'",[a.status,a.note,stamp(),m.id,s.id,rev],'session.attendance',s.id,'Absensi siswa dicatat oleh pengajar/admin.');
+    return guarded(db,m,"UPDATE sessions SET attendance=?,attendance_note=?,attendance_at=?,attendance_by=?,revision=revision+1 WHERE id=? AND revision=? AND status<>'cancelled'",[a.status,a.note,stamp(),m.id,s.id,rev],'session.attendance',s.id,'Absensi siswa dicatat oleh pengajar yang ditugaskan.');
    }
    if(b.action==='complete'){
     if(wibTimestamp(s.date,s.time)+s.duration*60000>Date.now())fail(409,'Sesi baru dapat diselesaikan setelah waktu belajarnya berakhir.');

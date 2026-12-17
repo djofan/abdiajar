@@ -51,7 +51,7 @@ function stats(items){return `<div class="stats">${items.map(s=>`<div class="sta
 const attendanceNames={unrecorded:'Belum dicatat',present:'Hadir',late:'Terlambat',excused:'Izin',sick:'Sakit',absent:'Tanpa keterangan'};
 const attendanceOf=s=>s.attendance||(s.status==='done'?'present':'unrecorded');
 const attended=s=>['present','late'].includes(attendanceOf(s));
-const canRecordSession=s=>isAdmin()||d.user.role==='teacher'&&(!s.teacher_id||s.teacher_id===d.user.id);
+const canRecordSession=s=>d.user.role==='teacher'&&(!s.teacher_id||s.teacher_id===d.user.id);
 const attendancePill=s=>pill(attendanceNames[attendanceOf(s)],attended(s)?'green':attendanceOf(s)==='unrecorded'?'amber':'red');
 const reportTutor=s=>s.report_topic?(s.report_author||s.teacher_name||'Tutor'):(s.teacher_name||'Tutor');
 const hasReport=s=>s.status==='done'&&!!(s.report_at||s.journal);

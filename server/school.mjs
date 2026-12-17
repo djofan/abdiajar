@@ -111,6 +111,7 @@ async function mutateMeeting(db,m,x,b){
  }
  if(m.role==='teacher'&&x.teacher_id!==m.id)fail(403,'Perubahan pertemuan dilakukan oleh pengajar yang bertugas.','forbidden');
  if(b.action==='finish'){
+  if(m.role!=='teacher'||x.teacher_id!==m.id)fail(403,'Pertemuan hanya dapat diselesaikan oleh pengajar yang ditugaskan.','forbidden');
   await readyToClose(db,x);
   const results=await db.batch([
    statement(db,"UPDATE class_meetings SET status='done',closed_at=?,mutation_id=?,revision=revision+1 WHERE id=? AND revision=? AND status<>'cancelled'",[stamp(),nonce,x.id,rev]),
@@ -137,7 +138,7 @@ async function mutateMeeting(db,m,x,b){
 }
 
 async function claimTeaching(db,m,x,b){
- if(x.teacher_id!==m.id)fail(403,'Absensi mengajar harus diisi sendiri oleh pengajar yang ditugaskan.','forbidden');
+ if(m.role!=='teacher'||x.teacher_id!==m.id)fail(403,'Absensi mengajar harus diisi sendiri oleh pengajar yang ditugaskan.','forbidden');
  if(b.confirmed!==true)fail(400,'Konfirmasikan bahwa Anda telah selesai mengajar.');
  if(x.fee_rate<=0)fail(409,'Tarif fee kelas belum diatur. Minta admin mengisinya terlebih dahulu.');
  const rows=await readyToClose(db,x),note=text(b.note||'','Catatan mengajar',1500,!rows.some(s=>['present','late'].includes(s.attendance))),existing=await one(db,'SELECT * FROM teaching_attendance WHERE meeting_id=?',[x.id]);
