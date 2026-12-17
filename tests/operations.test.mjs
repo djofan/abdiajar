@@ -16,7 +16,7 @@ test('One admin panel exposes all operational destinations without duplicate cla
  assert.equal(items[0][1],'Beranda');
  for(const route of ['kursus','pertemuan','fee'])assert.equal(items.filter(item=>item[0]===route).length,1);
  assert.equal(items.some(item=>['jadwal','kelas'].includes(item[0])),false);
- assert.equal(items.find(item=>item[0]==='fee')[1],'Tutor & Fee');
+ assert.equal(items.find(item=>item[0]==='fee')[1],'Fee');
  page.location.hash='#absensi';assert.equal(page.run('pageLabel()'),'Absensi per siswa');
 });
 
@@ -25,7 +25,7 @@ test('An empty admin workspace gives a direct start without sample records',()=>
  const page=portalFixture({data:d}),html=page.run('dashboard()');
  assert.match(html,/Mulai dari data siswa/);assert.match(html,/data-action="student-form"/);assert.match(html,/Belum ada pertemuan mendatang/);assert.doesNotMatch(html,/QA|Demo|hero/);
  const nav=page.run("sidebarLinks(navItems(),'ringkasan',0)");
- assert.doesNotMatch(nav,/<details|Menu lainnya|Materi Belajar|Pengaturan/);assert.match(nav,/Akun & Akses/);
+ assert.doesNotMatch(nav,/<details|Menu lainnya|Materi Belajar|Pengaturan/);assert.match(nav,/Akses Akun/);
  assert.ok(nav.indexOf('href="#murid"')<nav.indexOf('href="#akses"'));
 });
 
@@ -45,7 +45,7 @@ test('Student account choices exclude accounts already linked to another active 
 
 test('Admin monitoring opens per class and shows pupil attendance without a period filter',async()=>{
  const d=data();d.school.meetings=[{id:'meeting',class_id:'group',class_name:'Grup A',kind:'group',teacher_name:'Tutor A',date:'2026-12-01',time:'08:00',duration:60,participants:2,present_count:1,absent_count:1,unrecorded_count:0,report_count:1,status:'done',teaching_status:'pending'}];
- const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:d.school.meetings})});let html=page.run('ops.meetingsPage()');assert.match(html,/Absensi & laporan per kelas/);assert.doesNotMatch(html,/ops-period|Hadir\/terlambat/);await page.event('op-class-meetings','group');html=page.run('ops.meetingsPage()');
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:d.school.meetings})});let html=page.run('ops.meetingsPage()');assert.match(html,/Laporan/);assert.doesNotMatch(html,/ops-period|Hadir\/terlambat/);await page.event('op-class-meetings','group');html=page.run('ops.meetingsPage()');
  assert.match(html,/Semua pertemuan/);assert.doesNotMatch(html,/ops-period|Tampilkan periode/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Belum dicatat <strong>0/);assert.match(html,/Laporan terbit <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
 });
 
@@ -107,7 +107,7 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  const d=data(),view={meeting:{id:'backup-meeting',class_id:'group',class_name:'Grup A',kind:'group',status:'scheduled',date:'2020-01-01',time:'10:00',duration:60,teacher_id:'backup',teacher_name:'Tutor Pengganti',class_teacher_id:'primary',scheduled_teacher_id:'primary',scheduled_teacher_name:'Tutor Utama',fee_rate:75000,substitution_note:'Pengajar utama berhalangan',revision:1},roster:[{id:'lesson',student_name:'Raka',attendance:'present',status:'scheduled',report_score:null}],attendance:null};
  d.members=[{id:'primary',name:'Tutor Utama',role:'teacher',active:1},{id:'backup',name:'Tutor Pengganti',role:'teacher',active:1}];
  const page=portalFixture({data:d,fetch:async()=>Response.json(view)});await page.event('op-meeting','backup-meeting');let html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Pengajar bertugas/);assert.match(html,/Tutor Pengganti/);assert.match(html,/Pengajar awal/);assert.match(html,/Kelola jadwal di Kursus & Kelas/);assert.doesNotMatch(html,/data-action="op-(attendance|lesson|claim-form|edit-meeting|cancel-meeting|assign-teacher-form)"/);
+ assert.match(html,/Pengajar bertugas/);assert.match(html,/Tutor Pengganti/);assert.match(html,/Pengajar awal/);assert.match(html,/Kelola jadwal di Kelas/);assert.doesNotMatch(html,/data-action="op-(attendance|lesson|claim-form|edit-meeting|cancel-meeting|assign-teacher-form)"/);
  await page.event('op-assign-teacher-form','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/name="feeRate"[^>]*value="75000"/);assert.match(html,/value="backup" selected/);assert.match(html,/name="reason"/);
  page.run("d.user.role='teacher';d.user.id='primary'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
  assert.doesNotMatch(html,/data-action="op-attendance"|data-action="op-lesson"|data-action="op-claim-form"|data-action="op-assign-teacher-form"/);
@@ -161,4 +161,22 @@ test('Class roster uses a clear student list and only offers adding pupils when 
  const d=data();d.school.classes[0].capacity=1;const page=portalFixture({data:d});await page.event('op-class','group');let html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/List siswa/);assert.match(html,/<ul class="ops-student-list">/);assert.match(html,/<li>.*Raka/);assert.doesNotMatch(html,/data-action="op-student-form"|Siswa kelas/);
  page.run('d.school.classes[0].capacity=2');await page.event('op-class','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-student-form"/);
+});
+
+
+test('Admin navigation uses concise names and hides the courses tab while teacher labels stay unchanged',async()=>{
+ const d=data(),page=portalFixture({data:d});const nav=page.run('navItems()');
+ assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Siswa','Kelas','Laporan','Fee','Akses Akun']);
+ let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
+ await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
+ page.run("d.user.role='teacher'");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi & Laporan');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');
+});
+
+test('Inline course creation selects the saved course without replacing or submitting the class draft',async()=>{
+ const page=portalFixture({data:data()}),requests=[],input={value:'Fisika'},select={value:'math',insertAdjacentHTML(_where,html){this.optionsHtml=html;}},details={open:true};
+ page.context.inlineForm={querySelector:s=>s==='[name="newCourseName"]'?input:s==='[name="courseId"]'?select:details};
+ page.context.inlineApi=async(path,options)=>{requests.push({path,options});return {id:'new-course'};};let refreshOptions;
+ page.context.inlineRefresh=async(_id,options)=>{refreshOptions=options;};
+ page.run('ops.configureOperations({isAdmin:()=>true,classFormElement:()=>inlineForm,api:inlineApi,refresh:inlineRefresh,toast:()=>{},esc:s=>String(s)})');
+ await page.run("ops.handleClick('op-inline-course','')");assert.equal(requests[0].path,'courses');assert.equal(requests[0].options.body.name,'Fisika');assert.equal(select.value,'new-course');assert.match(select.optionsHtml,/Fisika/);assert.equal(details.open,false);assert.equal(refreshOptions.paint,false);
 });
