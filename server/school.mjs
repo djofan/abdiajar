@@ -185,6 +185,10 @@ export async function schoolRoute({db,m,url,method,parts,b}){
    await db.batch([statement(db,'INSERT INTO tutoring_classes(id,course_id,teacher_id,name,kind,capacity,fee_rate,package_sizes,created_at) VALUES(?,?,?,?,?,?,?,?,?)',[classId,courseId,await teacher(db,b.teacherId),text(b.name,'Nama kelas',120),kind,capacity,integer(b.feeRate,'Fee tutor per pertemuan',0,10000000),sizes,stamp()]),audit(db,m,'class.create',classId,'Kelas privat/grup dan pilihan paket ditambahkan.')]);return {ok:true,id:classId};
   }
   const c=await classAccess(db,m,id);
+  if(method==='GET'&&sub==='meeting-history'){
+   admin(m);const meetings=await all(db,`${meetingSelect} WHERE x.class_id=? ORDER BY x.date DESC,x.time DESC,x.id`,[id]);
+   return {classId:id,meetings};
+  }
   if(method==='PATCH'&&!sub){
    admin(m);const teacherId=await teacher(db,b.teacherId),kind=choice(b.kind,['private','group'],'Jenis kelas'),capacity=kind==='private'?1:integer(b.capacity,'Kapasitas grup',2,50),status=choice(b.status,['active','paused'],'Status kelas');
    if(status==='active'&&!await one(db,'SELECT id FROM courses WHERE id=? AND active=1',[c.course_id]))fail(409,'Aktifkan kursus sebelum mengaktifkan kelas.');

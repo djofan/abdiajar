@@ -40,3 +40,16 @@ test('Admin pupil attendance and report screens show no recording controls',()=>
  assert.doesNotMatch(page.run('attendancePage()'),/data-action="attendance-form"/);
  assert.doesNotMatch(page.run('reportsPage()'),/data-action="journal-form"/);
 });
+
+test('Admin class history includes all dates independently of the fee period and excludes other classes',async t=>{
+ const f=await fixture();t.after(()=>f.DB.close());
+ const cls=await f.create('classes',{courseId:'math',name:'Matematika Raka',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
+ await f.create('classes/'+cls+'/enroll',{studentId:f.student,total:4,rate:0});
+ const first=await f.create('classes/'+cls+'/meetings',{date:'2099-07-15',time:'10:00',duration:60,mode:'Daring'});
+ const second=await f.create('classes/'+cls+'/meetings',{date:'2099-08-15',time:'10:00',duration:60,mode:'Daring'});
+ f.DB.db.prepare("UPDATE class_meetings SET date='2020-01-15' WHERE id=?").run(first);
+ const result=await f.request('admin','classes/'+cls+'/meeting-history?from=2026-01-01&to=2026-01-31');assert.equal(result.status,200);assert.deepEqual(result.data.meetings.map(x=>x.id),[second,first]);assert.ok(result.data.meetings.every(x=>x.class_id===cls));
+ assert.equal((await f.request('teacher','classes/'+cls+'/meeting-history')).status,403);
+ assert.equal((await f.request('student','classes/'+cls+'/meeting-history')).status,403);
+ assert.equal((await f.request('admin','classes/missing/meeting-history')).status,404);
+});

@@ -1,6 +1,6 @@
-let ui,period=null,classFilter='',paymentFilter='Semua',meetingView=null,summaryView=null,payrollView=null,includeArchived=false,showPaused=false,catalogView='classes';
+let ui,period=null,classFilter='',classMeetingRows=[],paymentFilter='Semua',meetingView=null,summaryView=null,payrollView=null,includeArchived=false,showPaused=false,catalogView='classes';
 export function configureOperations(context){ui=context;}
-export function resetOperations(){period=null;classFilter='';paymentFilter='Semua';meetingView=null;summaryView=null;payrollView=null;includeArchived=false;showPaused=false;catalogView='classes';}
+export function resetOperations(){period=null;classFilter='';classMeetingRows=[];paymentFilter='Semua';meetingView=null;summaryView=null;payrollView=null;includeArchived=false;showPaused=false;catalogView='classes';}
 const data=()=>ui.data(),school=()=>data().school||{classes:[],packages:[],meetings:[],upcoming:[],attendance:[],batches:[],invoices:[],lowPackages:[],summary:{}};
 const esc=v=>ui.esc(v),money=v=>ui.rupiah(Number(v)||0),btn=(...args)=>ui.button(...args),badge=(...args)=>ui.pill(...args),note=(...args)=>ui.notice(...args);
 const kind=c=>c.kind==='group'?'Grup':'Privat';
@@ -90,7 +90,15 @@ export function coursesPage(){
 }
 
 function meetingCards(rows){return rows.map(x=>`<article class="ops-meeting panel"><div><div class="ops-actions">${badge(kind(x),'blue')}${isBackup(x)?badge('Pengajar pengganti','amber'):''}${meetingStatus(x)}</div><h2>${esc(x.class_name)}</h2><p>${ui.date(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${x.time} WIB</p><p>${esc(x.teacher_name)} · ${x.duration} menit · ${x.participants} siswa</p>${isBackup(x)?`<p>Pengajar awal: ${esc(x.scheduled_teacher_name)}</p>`:''}${ui.isAdmin()?`<div class="ops-attendance-counts"><span>Hadir/terlambat <strong>${x.present_count||0}</strong></span><span>Izin/sakit/tanpa keterangan <strong>${x.absent_count||0}</strong></span><span>Belum dicatat <strong>${x.unrecorded_count||0}</strong></span><span>Laporan terbit <strong>${x.report_count||0}</strong></span></div>`:''}${x.teaching_status?badge(x.teaching_status==='approved'?'Absensi mengajar disetujui':x.teaching_status==='rejected'?'Absensi mengajar perlu perbaikan':'Absensi mengajar menunggu admin',x.teaching_status==='approved'?'green':'amber'):ui.isAdmin()&&x.status!=='cancelled'&&Date.parse(x.date+'T'+x.time+':00+07:00')+x.duration*60000<=ui.serverTime()?badge('Tutor belum absen','amber'):''}</div>${btn(ui.isAdmin()?'Buka absensi & laporan':'Absensi & laporan','op-meeting',x.id)}</article>`).join('')||ui.empty('Belum ada pertemuan','Tambahkan pertemuan dari halaman kelas.','calendar');}
+function adminClassAttendance(){
+ const classes=school().classes,c=classes.find(x=>x.id===classFilter);
+ if(!c)return ui.intro('Absensi & laporan per kelas','Pilih kelas untuk melihat seluruh pertemuan, absensi siswa, dan laporan pengajar.')+
+ `<div class="ops-meeting-grid">${classes.map(c=>`<article class="panel ops-meeting"><div><div class="ops-actions">${badge(kind(c),'blue')}${ui.statusPill(c.status)}</div><h2>${esc(c.name)}</h2><p>${esc(c.course_name)} · ${esc(c.teacher_name||'Belum ada pengajar')}</p><p>${school().packages.filter(e=>e.class_id===c.id&&e.status==='active'&&!e.closed_at).length} siswa dengan paket aktif</p></div>${btn('Lihat pertemuan','op-class-meetings',c.id)}</article>`).join('')||ui.empty('Belum ada kelas','Buat kelas melalui Kursus & Kelas untuk mulai memantau.','book')}</div>`;
+ return ui.intro(esc(c.name),'Seluruh pertemuan kelas, tanpa batas periode.',btn('Kembali ke daftar kelas','op-clear-class','','secondary'))+
+ `<section class="panel"><p>${esc(c.course_name)} · ${kind(c)} · ${esc(c.teacher_name||'Belum ada pengajar')}</p><p>Mode pantau: pengisian absensi dan laporan dilakukan oleh pengajar yang ditugaskan.</p></section><h2 class="ops-section-title">Semua pertemuan (${classMeetingRows.length})</h2><div class="ops-meeting-grid">${meetingCards(classMeetingRows)}</div>`;
+}
 export function meetingsPage(){
+ if(ui.isAdmin())return adminClassAttendance();
  const s=school(),upcoming=s.upcoming.filter(x=>!classFilter||x.class_id===classFilter),history=s.meetings.filter(x=>!classFilter||x.class_id===classFilter);
  return ui.intro(ui.isAdmin()?'Monitoring absensi & pertemuan':'Pertemuan kelas & absensi tutor',ui.isAdmin()?'Pantau seluruh kelas, kehadiran siswa, laporan, dan absensi tutor dari akun admin yang sama.':'Satu jadwal untuk seluruh peserta. Absensi siswa dan absensi mengajar dicatat terpisah.',btn('Kursus & kelas','go','kursus','secondary'))+
  (classFilter?note('Pilihan kelas: '+esc(classById(classFilter)?.name||'Kelas')+' '+btn('Semua kelas','op-clear-class','','text-link')):'')+
@@ -180,7 +188,7 @@ export async function handleClick(action,id){
   case 'op-class':openClass(id);break;
   case 'op-package-form':packageForm(id);break;
   case 'op-package-edit':{const e=packageById(id);show('Ubah paket siswa',ui.form('op-package-edit',ui.field('Jumlah sesi paket','total',e.total,'number','required min="1" max="200"')+`<input type="hidden" name="rate" value="${e.rate}">`+note('Jumlah sesi tidak boleh kurang dari pertemuan yang sudah dipakai atau dijadwalkan.')+ui.actions('Simpan paket'),id,e.revision),esc(e.student_name));break;}
-  case 'op-class-meetings':classFilter=id;ui.go('pertemuan');break;
+  case 'op-class-meetings':{if(ui.isAdmin()){const result=await ui.api('classes/'+id+'/meeting-history');classMeetingRows=result.meetings;}classFilter=id;ui.go('pertemuan');break;}
   case 'op-clear-class':classFilter='';ui.render();break;
   case 'op-meeting-form':meetingForm(id);break;
   case 'op-meeting':await openMeeting(id);break;

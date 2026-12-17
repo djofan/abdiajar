@@ -43,10 +43,10 @@ test('Student account choices exclude accounts already linked to another active 
  page.run("studentForm('pupil')");assert.match(page.nodes.get('#modal-root').innerHTML,/value="one@test.id" selected/);
 });
 
-test('Admin monitoring shows class-wide pupil attendance and keeps tutor self-attendance distinct',()=>{
+test('Admin monitoring opens per class and shows pupil attendance without a period filter',async()=>{
  const d=data();d.school.meetings=[{id:'meeting',class_id:'group',class_name:'Grup A',kind:'group',teacher_name:'Tutor A',date:'2026-12-01',time:'08:00',duration:60,participants:2,present_count:1,absent_count:1,unrecorded_count:0,report_count:1,status:'done',teaching_status:'pending'}];
- const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');
- assert.match(html,/Monitoring absensi & pertemuan/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Belum dicatat <strong>0/);assert.match(html,/Laporan terbit <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:d.school.meetings})});let html=page.run('ops.meetingsPage()');assert.match(html,/Absensi & laporan per kelas/);assert.doesNotMatch(html,/ops-period|Hadir\/terlambat/);await page.event('op-class-meetings','group');html=page.run('ops.meetingsPage()');
+ assert.match(html,/Semua pertemuan/);assert.doesNotMatch(html,/ops-period|Tampilkan periode/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Belum dicatat <strong>0/);assert.match(html,/Laporan terbit <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
 });
 
 test('Course and class screens escape names and show the class kind and one meeting rate',()=>{
@@ -128,4 +128,10 @@ test('Admin manages schedules and backup assignments inside class management',as
  const page=portalFixture({data:d});await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
  for(const action of ['op-class-assignment','op-class-edit-meeting','op-class-cancel-meeting'])assert.match(html,new RegExp('data-action="'+action+'"'));
  assert.doesNotMatch(html,/data-action="op-(attendance|lesson|claim-form)"/);
+});
+
+
+test('Teacher monitoring retains its upcoming meetings and selectable period',()=>{
+ const d=data();d.user.role='teacher';const page=portalFixture({data:d});const html=page.run('ops.meetingsPage()');
+ assert.match(html,/Pertemuan mendatang/);assert.match(html,/Tampilkan periode/);assert.match(html,/Riwayat pada periode terpilih/);
 });
