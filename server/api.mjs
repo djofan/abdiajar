@@ -92,7 +92,7 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
  const [resource,entity,sub]=parts;
  const operational=await schoolRoute({db,m,env,url,method,parts,b});if(operational!==null)return operational;
  if(resource==='enrollments'&&method==='POST'&&sub==='renew')return renewPackage(db,m,entity,b);
- if(resource==='profile'&&method==='PATCH'){await run(db,'UPDATE members SET name=? WHERE id=?',[text(b.name,'Nama',100),m.id]);return {ok:true};}
+ if(resource==='profile'&&method==='PATCH'){const name=b.name===undefined?m.name:text(b.name,'Nama',100);if(b.phone!==undefined&&m.role==='admin')fail(403,'Nomor WhatsApp profil tersedia untuk pengajar dan siswa.');const number=b.phone===undefined?m.phone:phone(b.phone);await run(db,'UPDATE members SET name=?,phone=? WHERE id=?',[name,number,m.id]);return {ok:true};}
  if(resource==='students'){
   if(method==='POST'){
    requireAdmin(m);const key=commandId(b);const existing=await one(db,'SELECT id FROM students WHERE id=?',[key]);if(existing)return {id:key};
