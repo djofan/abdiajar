@@ -111,3 +111,14 @@ test('A failed activation request offers retry after saving a student, without c
  const data=exampleData();data.user.role='admin';const calls=[];const page=portalFixture({data,fetch:async(url)=>{calls.push(String(url));return Response.json({error:'Coba kembali.'},{status:503});}});
  await page.run("studentActivation('new-member')");const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa sudah tersimpan/);assert.match(html,/Buat ulang tautan aktivasi/);assert.match(html,/data-action="student-activation"/);assert.equal(calls.length,1);assert.match(calls[0],/auth\/issue-link/);
 });
+
+test('Activation WhatsApp link uses the account phone and preserves the complete activation URL in its draft',()=>{
+ const page=portalFixture({data:exampleData()}),link={phone:'0812 3456 7890',name:'Nadia Rahma',loginId:'nadia.rahma',activationUrl:'https://abdiajar.test/admin#aktifkan=example-token',expiresAt:Date.now()+86400000,purpose:'activate'};page.context.whatsAppLink=link;
+ let url=new URL(page.run('activationWhatsAppUrl(whatsAppLink)'));assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/6281234567890');const message=url.searchParams.get('text');assert.match(message,/Nadia Rahma/);assert.match(message,/ID login: nadia.rahma/);assert.ok(message.includes(link.activationUrl));assert.match(message,/24 jam/);
+ for(const phone of ['+62 812-3456-7890','6281234567890','81234567890']){page.context.whatsAppLink.phone=phone;url=new URL(page.run('activationWhatsAppUrl(whatsAppLink)'));assert.equal(url.pathname,'/6281234567890');}
+ page.run('activationLinkModal(whatsAppLink)');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Kirim via WhatsApp/);assert.match(html,/target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"/);assert.match(html,/Salin tautan/);assert.match(html,/Unduh tautan/);
+});
+
+test('Missing or invalid WhatsApp numbers disable sending while keeping activation copy available',()=>{
+ const page=portalFixture({data:exampleData()});for(const phone of ['',null,'abc','123']){page.context.whatsAppLink={phone,name:'Nadia',loginId:'nadia',activationUrl:'https://abdiajar.test/admin#aktifkan=example',expiresAt:Date.now()+86400000};assert.equal(page.run('activationWhatsAppUrl(whatsAppLink)'),null);page.run('activationLinkModal(whatsAppLink)');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/disabled>Kirim via WhatsApp/);assert.doesNotMatch(html,/href="https:\/\/wa.me/);assert.match(html,/Salin tautan/);}
+});
