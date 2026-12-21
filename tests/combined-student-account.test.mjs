@@ -22,3 +22,12 @@ test('Duplicate login IDs and invalid contact data roll back both profile and ac
  for(const extra of [{loginId:'a'},{phone:'abc'},{grade:''}]){const id=crypto.randomUUID();assert.equal((await f.request('admin','students','POST',{...body,loginId:'nadia.baru',...extra,id})).status,400);assert.equal(f.DB.db.prepare('SELECT id FROM members WHERE id=?').get('student-'+id),undefined);}
  for(const role of ['teacher','student'])assert.equal((await f.request(role,'students','POST',{...body,id:crypto.randomUUID()})).status,403);
 });
+
+test('Admin updates a linked existing student WhatsApp from student menu without changing login or credentials',async t=>{
+ const f=await fixture();t.after(()=>f.DB.close());const id=crypto.randomUUID(),created=await f.request('admin','students','POST',{id,createAccount:true,name:'Nadia Rahma',grade:'6 SD',loginId:'nadia.rahma'});assert.equal(created.status,200);
+ const memberId=created.data.memberId;const updated=await f.request('admin','students/'+id+'/contact','PATCH',{phone:'0812 3456 7890'});assert.equal(updated.status,200,JSON.stringify(updated.data));assert.equal(updated.data.memberId,memberId);assert.equal(updated.data.phone,'081234567890');
+ assert.equal(f.DB.db.prepare('SELECT login_id FROM auth_login_ids WHERE member_id=?').get(memberId).login_id,'nadia.rahma');
+ for(const role of ['teacher','student'])assert.equal((await f.request(role,'students/'+id+'/contact','PATCH',{phone:'089999999999'})).status,403);
+ for(const phone of ['', 'abc'])assert.equal((await f.request('admin','students/'+id+'/contact','PATCH',{phone})).status,400);
+ assert.equal(f.DB.db.prepare('SELECT phone FROM members WHERE id=?').get(memberId).phone,'081234567890');
+});

@@ -94,6 +94,10 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
  if(resource==='enrollments'&&method==='POST'&&sub==='renew')return renewPackage(db,m,entity,b);
  if(resource==='profile'&&method==='PATCH'){const name=b.name===undefined?m.name:text(b.name,'Nama',100);if(b.phone!==undefined&&m.role==='admin')fail(403,'Nomor WhatsApp profil tersedia untuk pengajar dan siswa.');const number=b.phone===undefined?m.phone:phone(b.phone);await run(db,'UPDATE members SET name=?,phone=? WHERE id=?',[name,number,m.id]);return {ok:true};}
  if(resource==='students'){
+  if(method==='PATCH'&&sub==='contact'){
+   requireAdmin(m);const s=await studentAccess(db,m,entity),account=await one(db,"SELECT id FROM members WHERE email=? AND role='student' AND active=1",[s.student_email]);if(!account)fail(409,'Tautkan akun siswa yang aktif terlebih dahulu.');const number=phone(b.phone);if(!number)fail(400,'Isi nomor WhatsApp siswa.');
+   const result=await guarded(db,m,"UPDATE members SET phone=? WHERE id=? AND role='student' AND active=1 AND EXISTS(SELECT 1 FROM students WHERE id=? AND student_email=members.email)",[number,account.id,s.id],'student.contact',s.id,'Nomor WhatsApp siswa diperbarui dari menu Siswa.');return {...result,memberId:account.id,phone:number};
+  }
   if(method==='POST'){
    requireAdmin(m);const key=commandId(b);const existing=await one(db,'SELECT id,student_email FROM students WHERE id=?',[key]);if(existing){const member=b.createAccount?await one(db,"SELECT m.id,l.login_id FROM members m JOIN auth_login_ids l ON l.member_id=m.id WHERE m.email=? AND m.role='student'",[existing.student_email]):null;return {id:key,...(member?{memberId:member.id,loginId:member.login_id}:{})};}
    if(b.createAccount===true){

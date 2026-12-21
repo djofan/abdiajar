@@ -182,4 +182,5 @@ test('MySQL student creation atomically links profile, login ID and WhatsApp wit
  assert.equal((await f.request('admin','students','POST',body)).data.memberId,member.id);
  const failed=crypto.randomUUID();assert.equal((await f.request('admin','students','POST',{...body,id:failed})).status,409);assert.equal(await f.DB.prepare('SELECT id FROM members WHERE id=?').bind('student-'+failed).first(),null);
  const activation=await f.request('admin','auth/issue-link','POST',{memberId:member.id});assert.equal(activation.status,200);assert.equal(activation.data.purpose,'activate');assert.equal(activation.data.loginId,'nadia.rahma');
+ const contact=await f.request('admin','students/'+id+'/contact','PATCH',{phone:'0813 9876 5432'});assert.equal(contact.status,200,JSON.stringify(contact.data));assert.equal((await f.DB.prepare('SELECT phone FROM members WHERE id=?').bind(member.id).first()).phone,'081398765432');assert.equal(contact.data.memberId,member.id);
 });

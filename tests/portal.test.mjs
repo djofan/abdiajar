@@ -122,3 +122,17 @@ test('Activation WhatsApp link uses the account phone and preserves the complete
 test('Missing or invalid WhatsApp numbers disable sending while keeping activation copy available',()=>{
  const page=portalFixture({data:exampleData()});for(const phone of ['',null,'abc','123']){page.context.whatsAppLink={phone,name:'Nadia',loginId:'nadia',activationUrl:'https://abdiajar.test/admin#aktifkan=example',expiresAt:Date.now()+86400000};assert.equal(page.run('activationWhatsAppUrl(whatsAppLink)'),null);page.run('activationLinkModal(whatsAppLink)');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/disabled>Kirim via WhatsApp/);assert.doesNotMatch(html,/href="https:\/\/wa.me/);assert.match(html,/Salin tautan/);}
 });
+
+test('Existing student list and profile expose WhatsApp activation to admin and create the link without visiting account access',async()=>{
+ const data=exampleData();data.user.role='admin';data.students[0].student_email='member:nadia';data.selected={...data.students[0]};data.members=[{id:'nadia',accountKey:'member:nadia',name:'Nadia Rahma',loginId:'nadia.rahma',role:'student',active:1,connected:false,phone:'081234567890'}];const calls=[];
+ const page=portalFixture({data,fetch:async(url)=>{calls.push(String(url));return Response.json({name:'Nadia Rahma',loginId:'nadia.rahma',phone:'081234567890',activationUrl:'https://abdiajar.test/admin#aktifkan=example-token',expiresAt:Date.now()+86400000,purpose:'activate'});}});
+ assert.match(page.run('students()'),/Kirim aktivasi via WhatsApp/);page.run('studentModal(d.students[0].id)');assert.match(page.nodes.get('#modal-root').innerHTML,/data-action="student-whatsapp"/);
+ await page.event('student-whatsapp',data.students[0].id);assert.equal(calls.length,1);assert.match(calls[0],/auth\/issue-link/);assert.match(page.nodes.get('#modal-root').innerHTML,/https:\/\/wa.me\/6281234567890/);
+ page.run("d.user.role='teacher'");assert.doesNotMatch(page.run('students()'),/student-whatsapp/);
+});
+
+test('Existing activated accounts require admin reauthentication and missing WhatsApp is collected inside student menu',async()=>{
+ const data=exampleData();data.user.role='admin';data.students[0].student_email='member:nadia';data.members=[{id:'nadia',accountKey:'member:nadia',name:'Nadia Rahma',loginId:'nadia.rahma',role:'student',active:1,connected:true,phone:'081234567890'}];const page=portalFixture({data});
+ assert.match(page.run('students()'),/Kirim reset via WhatsApp/);await page.event('student-whatsapp',data.students[0].id);assert.match(page.nodes.get('#modal-root').innerHTML,/Password admin Anda/);assert.match(page.nodes.get('#modal-root').innerHTML,/data-form="issue-link"/);
+ page.run("d.members[0].phone=''");await page.event('student-whatsapp',data.students[0].id);assert.match(page.nodes.get('#modal-root').innerHTML,/Lengkapi WhatsApp siswa/);assert.match(page.nodes.get('#modal-root').innerHTML,/data-form="student-whatsapp-contact"/);
+});
