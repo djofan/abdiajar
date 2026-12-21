@@ -166,7 +166,7 @@ test('Class roster uses a clear student list and only offers adding pupils when 
 
 test('Admin navigation uses concise names and hides the courses tab while teacher labels stay unchanged',async()=>{
  const d=data(),page=portalFixture({data:d});const nav=page.run('navItems()');
- assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Siswa','Kelas','Laporan','Fee','Akses Akun']);
+ assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Siswa','Kelas','Laporan','Fee','Pembayaran Siswa','Akses Akun']);
  let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
  await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
  page.run("d.user.role='teacher'");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi & Laporan');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');
@@ -179,4 +179,14 @@ test('Inline course creation selects the saved course without replacing or submi
  page.context.inlineRefresh=async(_id,options)=>{refreshOptions=options;};
  page.run('ops.configureOperations({isAdmin:()=>true,classFormElement:()=>inlineForm,api:inlineApi,refresh:inlineRefresh,toast:()=>{},esc:s=>String(s)})');
  await page.run("ops.handleClick('op-inline-course','')");assert.equal(requests[0].path,'courses');assert.equal(requests[0].options.body.name,'Fisika');assert.equal(select.value,'new-course');assert.match(select.optionsHtml,/Fisika/);assert.equal(details.open,false);assert.equal(refreshOptions.paint,false);
+});
+
+test('Payment recap is restored only for admin and renders all pupil invoices independently of the selected pupil',()=>{
+ const d=data();d.school.invoices=[{id:'bill-raka',student_name:'Raka Pratama',title:'Les Raka',number:'INV-R',class_name:'Privat Raka',amount:320000,status:'unpaid',due:'2099-01-01'},{id:'bill-aisyah',student_name:'Aisyah Putri',title:'Les Aisyah',number:'INV-A',class_name:'Grup Aisyah',amount:400000,status:'paid',due:'2099-01-01'}];
+ const page=portalFixture({data:d,hash:'#pembayaran'});page.run('render()');let html=page.nodes.get('#app').innerHTML;assert.match(html,/Rekap pembayaran siswa/);assert.match(html,/Raka Pratama/);assert.match(html,/Aisyah Putri/);assert.match(html,/Unduh rekap pembayaran/);
+ page.run("d.user.role='teacher'");assert.equal(page.run("navItems().some(x=>x[0]==='pembayaran')"),false);page.run('render()');assert.equal(page.location.hash,'#ringkasan');
+});
+
+test('Admin invoice form accepts current class packages without a stored student tariff',()=>{
+ const d=data();d.school.packages[0].rate=0;const page=portalFixture({data:d});page.run('invoiceForm()');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tarif per pertemuan siswa/);assert.match(html,/name="rate"[^>]*required min="1"/);assert.match(html,/Siswa dan paket yang ditagihkan/);
 });

@@ -127,9 +127,9 @@ export function feesPage(){
 
 export function paymentsPage(){
  const s=school(),all=(s.invoices||[]).filter(i=>includeArchived||i.student_active!==0),rows=all.filter(i=>paymentFilter==='Semua'||paymentFilter==='Belum lunas'&&['unpaid','pending'].includes(i.status)||paymentFilter==='Lunas'&&i.status==='paid'||paymentFilter==='Dibatalkan'&&i.status==='void');
- return ui.intro('Monitoring pembayaran siswa','Seluruh tagihan lembaga. Admin mencatat pembayaran yang sudah diterima secara manual.',btn('Buat tagihan','invoice-form'))+
+ return ui.intro('Rekap pembayaran siswa','Seluruh tagihan lembaga. Admin mencatat pembayaran yang sudah diterima secara manual.',btn('Buat tagihan','invoice-form'))+
  `<div class="ops-metrics ops-metrics-three">${metric('Belum lunas',money(all.filter(i=>['unpaid','pending'].includes(i.status)).reduce((s,i)=>s+i.amount,0)),'Tagihan belum dibayar atau menunggu pemeriksaan')}${metric('Lunas',money(all.filter(i=>i.status==='paid').reduce((s,i)=>s+i.amount,0)),'Pembayaran manual yang telah dicatat')}${metric('Tagihan aktif',all.filter(i=>['unpaid','pending'].includes(i.status)).length,'Seluruh siswa')}</div>`+
- note('Pembayaran berlangsung di luar aplikasi. Pencatatan ini tidak memindahkan uang. Siswa hanya melihat tagihan dan riwayatnya sendiri.')+
+ note('Pembayaran berlangsung di luar aplikasi. Pencatatan ini tidak memindahkan uang. Rekap pembayaran siswa ini dikelola oleh admin.')+
  `<div class="toolbar">${btn('Unduh rekap pembayaran','op-invoices-csv','','secondary')}${btn(includeArchived?'Sembunyikan siswa arsip':'Sertakan siswa arsip','op-toggle-archives','','secondary')}<div class="tabs" role="group" aria-label="Filter pembayaran">${['Semua','Belum lunas','Lunas','Dibatalkan'].map(x=>`<button data-action="op-payment-filter" data-id="${x}" class="${paymentFilter===x?'selected':''}" aria-pressed="${paymentFilter===x}">${x}</button>`).join('')}</div></div><section class="panel">${table(['Siswa & tagihan','Jatuh tempo','Jumlah','Status','Tindakan'],rows.map(i=>[`<strong>${esc(i.student_name)}</strong><small>${esc(i.title)}</small><small>${esc(i.number)} · ${esc(i.class_name)}</small>`,ui.date(i.due),money(i.amount),ui.statusPill(i.status),btn('Lihat / catat pembayaran','op-invoice',i.id,'secondary')]))}</section>`;
 }
 

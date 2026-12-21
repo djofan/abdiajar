@@ -127,3 +127,11 @@ test('Legacy gateway requests cannot settle bills in manual monitoring mode, eve
  const own=(await f.request('student','bootstrap')).data;assert.equal(own.payments.mode,'manual');assert.equal(own.payments.enabled,false);
  assert.equal((await f.request('student','invoices/'+id,'PATCH',{},'https://evil.test')).status,403);
 });
+
+test('Admin can invoice a zero-rate class at an explicit student rate and payment cannot override its amount',async t=>{
+ const f=await fixture();t.after(()=>f.DB.close());f.DB.db.prepare('UPDATE enrollments SET rate=0 WHERE id=?').run(f.enrollment);
+ const invoice=await f.create('invoices',{enrollmentId:f.enrollment,title:'Les Raka',quantity:4,studentRate:80000,amount:1,due:'2099-01-01',period:'Januari'});
+ assert.equal(f.DB.db.prepare('SELECT amount FROM invoices WHERE id=?').get(invoice).amount,320000);
+ assert.equal((await f.request('teacher','invoices','POST',{enrollmentId:f.enrollment,title:'Tidak boleh',quantity:1,studentRate:1,due:'2099-01-01',period:'Januari'})).status,403);
+ for(const rate of [0,-1,1.5,10000001])assert.equal((await f.request('admin','invoices','POST',{enrollmentId:f.enrollment,title:'Nominal salah',quantity:1,studentRate:rate,due:'2099-01-01',period:'Januari'})).status,400);
+});

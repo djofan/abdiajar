@@ -199,9 +199,9 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
  }
  if(resource==='invoices'){
   if(method==='POST'){
-   requireAdmin(m);const e=await enrollmentAccess(db,m,b.enrollmentId);const quantity=integer(b.quantity,'Jumlah sesi',1,200);if(e.rate<=0)fail(409,'Tetapkan tarif kelas sebelum membuat tagihan.');const key=commandId(b),number='INV-'+today().slice(0,7).replace('-','')+'-'+key.slice(0,8).toUpperCase();
+   requireAdmin(m);const e=await enrollmentAccess(db,m,b.enrollmentId);const quantity=integer(b.quantity,'Jumlah sesi',1,200);const rate=b.studentRate===undefined?e.rate:integer(b.studentRate,'Tarif siswa per pertemuan',1,10000000);if(rate<=0)fail(409,'Isi tarif siswa sebelum membuat tagihan.');const key=commandId(b),number='INV-'+today().slice(0,7).replace('-','')+'-'+key.slice(0,8).toUpperCase();
    const sql="INSERT INTO invoices(id,number,enrollment_id,title,quantity,rate,amount,due,period,created_by,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE ?+(SELECT coalesce(sum(quantity),0) FROM invoices WHERE enrollment_id=? AND status<>'void')<=?";
-   return guarded(db,m,sql,[key,number,e.id,text(b.title,'Judul tagihan',150),quantity,e.rate,quantity*e.rate,validDate(b.due),text(b.period,'Periode',50),m.id,stamp(),quantity,e.id,e.total],'invoice.create',key,'Tagihan dibuat dari tarif kelas.','Jumlah sesi melebihi paket yang belum ditagihkan. Perbarui paket untuk perpanjangan.');
+   return guarded(db,m,sql,[key,number,e.id,text(b.title,'Judul tagihan',150),quantity,rate,quantity*rate,validDate(b.due),text(b.period,'Periode',50),m.id,stamp(),quantity,e.id,e.total],'invoice.create',key,'Tagihan siswa dibuat dengan tarif yang dicatat admin.','Jumlah sesi melebihi paket yang belum ditagihkan. Perbarui paket untuk perpanjangan.');
   }
   if(method==='PATCH'){
    const i=await one(db,'SELECT * FROM invoices WHERE id=?',[entity]);if(!i)fail(404,'Tagihan tidak ditemukan.');await enrollmentAccess(db,m,i.enrollment_id);const rev=revision(b);
