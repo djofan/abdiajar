@@ -174,3 +174,12 @@ test('MySQL fixed class plans create equal group totals and all sessions atomica
  const bad=await f.request('admin','classes','POST',{courseId:'math',name:'Bentrok',teacherId:f.teacher,kind:'group',capacity:2,feeRate:65000,meetingTotal:6,studentIds:[f.student,f.other],meetings});assert.equal(bad.status,409);
  assert.equal((await f.DB.prepare("SELECT count(*) AS n FROM tutoring_classes WHERE name='Bentrok'").first()).n,0);
 });
+
+
+test('MySQL student creation atomically links profile, login ID and WhatsApp without an email',integration,async t=>{
+ const f=await mysqlFixture(t),id=crypto.randomUUID(),body={id,createAccount:true,name:'Nadia Rahma',grade:'6 SD',school:'SD Harapan',loginId:'nadia.rahma',phone:'0812 3456 7890'};
+ const result=await f.request('admin','students','POST',body);assert.equal(result.status,200,JSON.stringify(result.data));const member=await f.DB.prepare('SELECT * FROM members WHERE id=?').bind(result.data.memberId).first(),student=await f.DB.prepare('SELECT * FROM students WHERE id=?').bind(id).first();assert.equal(student.student_email,member.email);assert.equal(member.phone,'081234567890');assert.equal(member.contact_email,null);
+ assert.equal((await f.request('admin','students','POST',body)).data.memberId,member.id);
+ const failed=crypto.randomUUID();assert.equal((await f.request('admin','students','POST',{...body,id:failed})).status,409);assert.equal(await f.DB.prepare('SELECT id FROM members WHERE id=?').bind('student-'+failed).first(),null);
+ const activation=await f.request('admin','auth/issue-link','POST',{memberId:member.id});assert.equal(activation.status,200);assert.equal(activation.data.purpose,'activate');assert.equal(activation.data.loginId,'nadia.rahma');
+});

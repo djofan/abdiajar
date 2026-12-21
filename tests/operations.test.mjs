@@ -39,7 +39,7 @@ test('Student account choices exclude accounts already linked to another active 
  const d=data();d.members=[{id:'one',email:'one@test.id',loginId:'siswa-1',name:'Siswa Satu',role:'student',active:1},{id:'two',email:'two@test.id',loginId:'siswa-2',name:'Siswa Dua',role:'student',active:1}];d.students=[{id:'pupil',name:'Satu',active:1,student_email:'one@test.id'}];
  const page=portalFixture({data:d});page.run('studentForm()');
  const html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Akun login siswa/);assert.match(html,/siswa-2/);assert.doesNotMatch(html,/value="one@test.id"/);
+ assert.match(html,/ID login siswa/);assert.match(html,/Nomor WhatsApp/);assert.doesNotMatch(html,/Akun login siswa|Tautkan nanti/);assert.doesNotMatch(html,/value="one@test.id"/);
  page.run("studentForm('pupil')");assert.match(page.nodes.get('#modal-root').innerHTML,/value="one@test.id" selected/);
 });
 

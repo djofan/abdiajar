@@ -47,7 +47,7 @@ test('Account and pupil forms expose only admin, teacher and student access',asy
  for(const role of ['admin','teacher','student'])assert.match(html,new RegExp('value="'+role+'"'));
  assert.doesNotMatch(html,/value="parent"|orang tua/i);
  page.run('studentForm()');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/name="studentEmail"/);assert.doesNotMatch(html,/parentEmail|orang tua/i);
+ assert.match(html,/name="loginId"/);assert.match(html,/name="phone"/);assert.doesNotMatch(html,/name="studentEmail"/);assert.doesNotMatch(html,/parentEmail|orang tua/i);
 });
 
 test('Sidebar navigation changes the route explicitly before an inert mobile menu can cancel anchor activation',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo'?{hash:'#profil'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.equal(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#profil');});
@@ -104,4 +104,10 @@ test('A successful login resets the scroll position left by the mobile login for
  const data=exampleData(),page=portalFixture({fetch:async()=>Response.json(data)}),positions=[];
  page.context.window.scrollTo=(...position)=>positions.push(position);
  await page.run('loadAccount()');assert.deepEqual(positions,[[0,0]]);
+});
+
+
+test('A failed activation request offers retry after saving a student, without creating another profile',async()=>{
+ const data=exampleData();data.user.role='admin';const calls=[];const page=portalFixture({data,fetch:async(url)=>{calls.push(String(url));return Response.json({error:'Coba kembali.'},{status:503});}});
+ await page.run("studentActivation('new-member')");const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa sudah tersimpan/);assert.match(html,/Buat ulang tautan aktivasi/);assert.match(html,/data-action="student-activation"/);assert.equal(calls.length,1);assert.match(calls[0],/auth\/issue-link/);
 });

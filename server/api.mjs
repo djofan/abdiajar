@@ -95,7 +95,12 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
  if(resource==='profile'&&method==='PATCH'){const name=b.name===undefined?m.name:text(b.name,'Nama',100);if(b.phone!==undefined&&m.role==='admin')fail(403,'Nomor WhatsApp profil tersedia untuk pengajar dan siswa.');const number=b.phone===undefined?m.phone:phone(b.phone);await run(db,'UPDATE members SET name=?,phone=? WHERE id=?',[name,number,m.id]);return {ok:true};}
  if(resource==='students'){
   if(method==='POST'){
-   requireAdmin(m);const key=commandId(b);const existing=await one(db,'SELECT id FROM students WHERE id=?',[key]);if(existing)return {id:key};
+   requireAdmin(m);const key=commandId(b);const existing=await one(db,'SELECT id,student_email FROM students WHERE id=?',[key]);if(existing){const member=b.createAccount?await one(db,"SELECT m.id,l.login_id FROM members m JOIN auth_login_ids l ON l.member_id=m.id WHERE m.email=? AND m.role='student'",[existing.student_email]):null;return {id:key,...(member?{memberId:member.id,loginId:member.login_id}:{})};}
+   if(b.createAccount===true){
+    const name=text(b.name,'Nama siswa',100),grade=text(b.grade,'Jenjang',30),school=text(b.school||'','Sekolah',150,false),identifier=loginId(b.loginId),number=phone(b.phone),memberId='student-'+key,accountKey='member:'+memberId;
+    await db.batch([stmt(db,"INSERT INTO members(id,email,contact_email,phone,name,role,created_at) VALUES(?,?,NULL,?,?,'student',?)",[memberId,accountKey,number,name,stamp()]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?)',[memberId,identifier]),stmt(db,'INSERT INTO students(id,name,grade,school,student_email,created_at) VALUES(?,?,?,?,?,?)',[key,name,grade,school,accountKey,stamp()]),auditStatement(db,m,'student.create-with-account',key,'Profil dan akun siswa dibuat bersama: '+name)]);
+    return {id:key,memberId,loginId:identifier};
+   }
    const n=text(b.name,'Nama murid',100),g=text(b.grade,'Jenjang',30),school=text(b.school||'','Sekolah',150,false),se=await studentAccountKey(db,b.studentEmail);
    const automatic=se?await one(db,"SELECT id,revision FROM students WHERE student_email=? AND grade='Belum diisi' AND id LIKE 'account-%' AND NOT EXISTS(SELECT 1 FROM enrollments WHERE student_id=students.id)",[se]):null;
    if(automatic){await guarded(db,m,'UPDATE students SET name=?,grade=?,school=?,revision=revision+1 WHERE id=? AND revision=?',[n,g,school,automatic.id,automatic.revision],'student.update',automatic.id,'Profil siswa otomatis dilengkapi.');return {id:automatic.id};}

@@ -65,6 +65,6 @@ test('Account forms expose a telephone input, optional editable email, and send 
 });
 test('Pupil account picker accepts email-free students and excludes accounts already linked elsewhere',()=>{
  const data=exampleData();data.user.role='admin';data.members=[{id:'raka',name:'Raka Pratama',loginId:'raka.pratama',role:'student',active:1,email:null,accountKey:'member:raka'},{id:'aisyah',name:'Aisyah Putri',loginId:'aisyah.putri',role:'student',active:1,email:null,accountKey:'member:aisyah'}];data.students=[{id:'raka-pupil',name:'Raka Pratama',active:1,student_email:'member:raka'}];
- const page=portalFixture({data});page.run('studentForm()');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/aisyah.putri/);assert.doesNotMatch(html,/value="member:raka"/);
+ data.students.push({id:'unlinked-profile',name:'Nadia Rahma',grade:'6 SD',active:1});const page=portalFixture({data});page.run("studentForm('unlinked-profile')");let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/aisyah.putri/);assert.doesNotMatch(html,/value="member:raka"/);
  page.run("studentForm('raka-pupil')");html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/value="member:raka" selected/);
 });
