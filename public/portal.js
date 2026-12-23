@@ -97,7 +97,7 @@ function attendanceCSV(){
  download('absensi-abdiajar.csv',rows.map(row=>row.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
 function navItems(){
- if(isAdmin())return [['ringkasan','Beranda','grid'],['murid','Siswa','users'],['kursus','Kelas','book'],['pertemuan','Laporan','calendar'],['fee','Fee','wallet'],['pembayaran','Pembayaran Siswa','wallet'],['akses','Akses Akun','lock']];
+ if(isAdmin())return [['ringkasan','Beranda','grid'],['kursus','Kelas','book'],['pertemuan','Laporan','calendar'],['fee','Fee','wallet'],['pembayaran','Pembayaran Siswa','wallet'],['akses','Akses Akun','lock']];
  if(isStaff())return [['ringkasan','Beranda','grid'],['pertemuan','Absensi & Laporan','calendar'],['kursus','Kelas Saya','book'],['fee','Fee Saya','wallet'],['laporan','Laporan Harian','book'],['murid','Siswa Saya','users'],['jadwal','Jadwal per Siswa','calendar'],['absensi','Absensi per Siswa','users'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','chart'],['materi','Materi Belajar','folder'],['profil','Profil Saya','users']];
  return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['kelas','Paket Saya','book'],['laporan','Laporan Belajar','book'],['tryout','Tryout','exam'],['absensi','Riwayat Absensi','users'],['perkembangan','Perkembangan','chart'],['materi','Materi Belajar','folder'],['profil','Profil Saya','users']];
 }
