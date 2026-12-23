@@ -120,6 +120,11 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  assert.match(html,/data-action="op-attendance"/);assert.match(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
 });
 
+test('Teacher opens subject materials from a class meeting without a separate materials menu',async()=>{
+ const d=data();d.user.role='teacher';d.user.id='tutor';d.materials=[{id:'pecahan',title:'Pecahan jadi mudah',subject:'Matematika',type:'Ringkasan',mins:8,content:'Pecahan 1/2'}];const view={meeting:{id:'meeting',class_id:'group',class_name:'Kelas Matematika',status:'scheduled',date:'2099-01-01',time:'10:00',duration:60,teacher_id:'tutor',teacher_name:'Tutor',fee_rate:50000},roster:[],attendance:null};
+ const page=portalFixture({data:d,fetch:async()=>Response.json(view)});assert.equal(page.run('navItems().some(x=>x[0]==="materi")'),false);await page.event('op-meeting','meeting');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Materi belajar/);assert.match(html,/Pecahan jadi mudah/);assert.match(html,/data-action="material" data-id="pecahan"/);await page.event('material','pecahan');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Pecahan 1\/2/);
+});
+
 test('Class detail opens meeting management instead of adding individual meetings or packages',async()=>{
  const d=data();d.school.classes[0].meeting_total=6;const page=portalFixture({data:d});await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/data-action="op-class-schedule"/);assert.doesNotMatch(html,/Tambah pertemuan|Tambah paket siswa|Paket dan sisa sesi siswa|Ubah paket/);
