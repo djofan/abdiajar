@@ -95,8 +95,13 @@ test('Mobile navigation follows role permissions and highlights the selected pag
  const data=exampleData(),page=portalFixture({data,hash:'#profil'});let html=page.run('mobileNavigation()');
  assert.match(html,/aria-label="Navigasi cepat"/);assert.match(html,/href="#jadwal"/);assert.match(html,/href="#tryout"/);assert.doesNotMatch(html,/href="#akses"|href="#pengaturan"|href="#murid"/);
  assert.match(html,/href="#profil" class="active" aria-current="page"/);
- page.run("d.user.role='teacher'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#laporan"/);assert.match(html,/href="#fee"/);
+ page.run("d.user.role='teacher'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#murid"/);assert.match(html,/href="#fee"/);assert.doesNotMatch(html,/href="#laporan"/);
  page.run("d.user.role='admin'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#fee"/);assert.doesNotMatch(html,/href="#pembayaran"/);
+});
+
+test('Teacher student list shows learning progress and published reports',()=>{
+ const d=exampleData();d.user.role='teacher';d.school={packages:[{student_id:'student-raka',class_name:'Matematika',total:6,completed:2}]};d.sessions=[{id:'lesson',date:'2026-11-20',time:'11:00',status:'done',program_id:'math',report_at:'2026-11-20T12:00:00Z',report_topic:'Pecahan',report_progress:'Sudah memahami pecahan',report_score:85}];
+ const page=portalFixture({data:d,hash:'#murid'}),html=page.run('students()');assert.match(html,/Siswa Saya/);assert.match(html,/2\/6 pertemuan/);assert.match(html,/Laporan belajar terbit/);assert.match(html,/Sudah memahami pecahan/);assert.match(html,/data-action="student-progress"/);
 });
 
 

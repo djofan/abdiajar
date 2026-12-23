@@ -35,6 +35,11 @@ test('Teacher overview uses all own assignments rather than the selected pupil',
  assert.match(html,/Ringkasan mengajar/);assert.match(html,/Kelas saya/);assert.doesNotMatch(html,/Kelas guru lain|Belajar dengan nyaman/);
 });
 
+test('Teacher absences list only meetings assigned to that teacher, including backups',()=>{
+ const d=data();d.user.role='teacher';d.school.upcoming=[{id:'own',teacher_id:d.user.id,class_name:'Kelas sendiri',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'backup',teacher_id:d.user.id,scheduled_teacher_id:'other',class_name:'Kelas pengganti',date:'2099-01-02',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other',teacher_id:'other',class_name:'Kelas tutor lain',date:'2099-01-03',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'}];
+ const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');assert.match(html,/Absensi siswa/);assert.match(html,/Kelas sendiri/);assert.match(html,/Kelas pengganti/);assert.doesNotMatch(html,/Kelas tutor lain|Absensi per siswa|Laporan harian/);
+});
+
 test('Student account choices exclude accounts already linked to another active pupil',()=>{
  const d=data();d.members=[{id:'one',email:'one@test.id',loginId:'siswa-1',name:'Siswa Satu',role:'student',active:1},{id:'two',email:'two@test.id',loginId:'siswa-2',name:'Siswa Dua',role:'student',active:1}];d.students=[{id:'pupil',name:'Satu',active:1,student_email:'one@test.id'}];
  const page=portalFixture({data:d});page.run('studentForm()');
@@ -169,7 +174,7 @@ test('Admin navigation uses concise names and hides the courses tab while teache
  assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan','Fee','Pembayaran Siswa','Akses Akun']);
  let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
  await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
- page.run("d.user.role='teacher'");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi & Laporan');assert.equal(teacher.find(x=>x[0]==='kursus')[1],'Kelas');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');
+ page.run("d.user.role='teacher'");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi');assert.equal(teacher.find(x=>x[0]==='kursus')[1],'Kelas');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');assert.equal(teacher.some(x=>['laporan','jadwal','absensi'].includes(x[0])),false);
 });
 
 test('Inline course creation selects the saved course without replacing or submitting the class draft',async()=>{
