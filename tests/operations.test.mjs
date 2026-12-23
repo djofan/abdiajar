@@ -162,15 +162,15 @@ test('Class details emphasize actual student meeting totals and keep configurati
 
 test('New classes request every schedule and participant together; monitoring stays separate from rescheduling',async()=>{
  const d=data();d.school.classes[0].meeting_total=6;d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:[{id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,participants:2,status:'scheduled'}]})});
- await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas dan seluruh pertemuan/);
+ await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.match(html,/name="studentSearch"/);assert.match(html,/name="selectAllStudents"/);assert.doesNotMatch(html,/name="capacity"|Kapasitas grup/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas dan seluruh pertemuan/);
  await page.event('op-class-schedule','group');html=page.run('ops.classSchedulesPage()');assert.match(html,/Jadwalkan ulang/);assert.match(html,/ops-plan-toolbar/);assert.match(html,/ops-meeting-info/);assert.doesNotMatch(page.run('ops.meetingsPage()'),/Jadwalkan ulang/);
 });
 
 
-test('Class roster uses a clear student list and only offers adding pupils when capacity remains',async()=>{
- const d=data();d.school.classes[0].capacity=1;const page=portalFixture({data:d});await page.event('op-class','group');let html=page.nodes.get('#modal-root').innerHTML;
+test('Class roster lets groups grow automatically while a full private class stays at one pupil',async()=>{
+ const d=data();d.school.classes[0].kind='private';d.school.classes[0].capacity=1;const page=portalFixture({data:d});await page.event('op-class','group');let html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/List siswa/);assert.match(html,/<ul class="ops-student-list">/);assert.match(html,/<li>.*Raka/);assert.doesNotMatch(html,/data-action="op-student-form"|Siswa kelas/);
- page.run('d.school.classes[0].capacity=2');await page.event('op-class','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-student-form"/);
+ page.run("d.school.classes[0].kind='group'");await page.event('op-class','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-student-form"/);
 });
 
 

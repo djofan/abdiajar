@@ -7,7 +7,7 @@ const body=(f,extra={})=>({id:crypto.randomUUID(),courseId:'math',name:'Matemati
 
 test('Admin creates a group with a fixed count, all schedules and equal pupil totals atomically',async t=>{
  const f=await setup(t),b=body(f),r=await f.request('admin','classes','POST',b);assert.equal(r.status,200,JSON.stringify(r.data));
- const cls=f.DB.db.prepare('SELECT * FROM tutoring_classes WHERE id=?').get(r.data.id);assert.equal(cls.meeting_total,6);
+ const cls=f.DB.db.prepare('SELECT * FROM tutoring_classes WHERE id=?').get(r.data.id);assert.equal(cls.meeting_total,6);assert.equal(cls.capacity,2);
  const enroll=f.DB.db.prepare('SELECT * FROM enrollments WHERE class_id=?').all(cls.id);assert.deepEqual(enroll.map(e=>e.total),[6,6]);
  const history=(await f.request('admin','classes/'+cls.id+'/meeting-history')).data.meetings;assert.equal(history.length,6);assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM sessions WHERE class_meeting_id IN (SELECT id FROM class_meetings WHERE class_id=?)').get(cls.id).n,12);
  assert.equal((await f.request('teacher','classes/'+cls.id+'/meetings','POST',{...schedules(1)[0],id:crypto.randomUUID()})).status,409);
@@ -16,6 +16,13 @@ test('Admin creates a group with a fixed count, all schedules and equal pupil to
  const reschedule=await f.request('admin','meetings/'+history[0].id,'PATCH',{action:'edit',...schedules(1)[0],date:'2099-10-01',revision:0});assert.equal(reschedule.status,200,JSON.stringify(reschedule.data));
  const sessions=f.DB.db.prepare('SELECT date FROM sessions WHERE class_meeting_id=?').all(history[0].id);assert.ok(sessions.every(s=>s.date==='2099-10-01'));
  const school=(await f.request('admin','school')).data;assert.equal(school.classes.find(c=>c.id===cls.id).scheduled_meetings,6);
+});
+
+test('Group capacity follows selected pupils and grows automatically when another pupil joins',async t=>{
+ const f=await setup(t),created=await f.request('admin','classes','POST',body(f,{capacity:49}));assert.equal(created.status,200,JSON.stringify(created.data));const id=created.data.id;
+ assert.equal(f.DB.db.prepare('SELECT capacity FROM tutoring_classes WHERE id=?').get(id).capacity,2);
+ const third=await f.create('students',{name:'Nadia Putri',grade:'6 SD',school:'SD Harapan'}),joined=await f.request('admin','classes/'+id+'/enroll','POST',{id:crypto.randomUUID(),studentId:third,rate:0});assert.equal(joined.status,200,JSON.stringify(joined.data));
+ assert.equal(f.DB.db.prepare('SELECT capacity FROM tutoring_classes WHERE id=?').get(id).capacity,3);assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM sessions WHERE enrollment_id=?').get(joined.data.id).n,6);
 });
 
 test('Missing schedules, invalid participants and schedule conflicts leave no partial class or roster',async t=>{

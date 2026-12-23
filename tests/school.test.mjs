@@ -38,9 +38,10 @@ test('Courses contain private/group classes with independent pupil packages and 
  assert.equal((await f.request('teacher2','meetings/'+x.id)).status,403);
 });
 
-test('Class capacity, teacher collisions, pupil collisions, and stale group updates preserve every roster row',async t=>{
+test('Group roster grows automatically while schedule collisions and stale updates preserve every row',async t=>{
  const f=await setup(t),x=await meeting(f,{makePast:false}),third=await f.create('students',{name:'Murid C',grade:'6 SD',studentEmail:'third@example.test'});
- assert.equal((await f.request('admin','classes/'+f.classId+'/enroll','POST',{studentId:third,total:12,rate:50000})).status,409);
+ assert.equal((await f.request('admin','classes/'+f.classId+'/enroll','POST',{studentId:third,total:12,rate:50000})).status,200);
+ assert.equal(f.DB.db.prepare('SELECT capacity FROM tutoring_classes WHERE id=?').get(f.classId).capacity,3);
  const conflict=await f.request('teacher','sessions','POST',{enrollmentId:f.a,date:future,time:'12:00',duration:60,mode:'Daring'});assert.equal(conflict.status,409);
  const updated=await f.request('teacher','meetings/'+x.id,'PATCH',{action:'edit',date:future,time:'11:00',duration:60,mode:'Daring',revision:0});assert.equal(updated.status,200);
  assert.equal((await f.request('teacher','meetings/'+x.id,'PATCH',{action:'cancel',revision:0})).status,409);

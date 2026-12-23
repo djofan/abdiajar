@@ -168,6 +168,7 @@ test('MySQL fixed class plans create equal group totals and all sessions atomica
  const f=await mysqlFixture(t),meetings=Array.from({length:6},(_,i)=>({date:'2099-09-'+String(i+1).padStart(2,'0'),time:'10:00',duration:60,mode:'Daring'}));
  const id=await f.create('classes',{courseId:'math',name:'Grup Raka dan Aisyah',teacherId:f.teacher,kind:'group',capacity:2,feeRate:65000,meetingTotal:6,studentIds:[f.student,f.other],meetings});
  const rows=(await f.DB.prepare('SELECT total FROM enrollments WHERE class_id=?').bind(id).all()).results;assert.deepEqual(rows.map(r=>r.total),[6,6]);
+ const third=await f.create('students',{name:'Nadia Putri',grade:'6 SD',school:'SD Harapan'}),joined=await f.request('admin','classes/'+id+'/enroll','POST',{id:crypto.randomUUID(),studentId:third,rate:0});assert.equal(joined.status,200,JSON.stringify(joined.data));assert.equal((await f.DB.prepare('SELECT capacity FROM tutoring_classes WHERE id=?').bind(id).first()).capacity,3);
  assert.equal((await f.DB.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').bind(id).first()).n,6);
  const first=(await f.request('admin','classes/'+id+'/meeting-history')).data.meetings[0];
  assert.equal((await f.request('admin','meetings/'+first.id,'PATCH',{action:'edit',...meetings[0],date:'2099-10-01',revision:0})).status,200);

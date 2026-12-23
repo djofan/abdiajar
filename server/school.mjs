@@ -190,9 +190,10 @@ export async function schoolRoute({db,m,url,method,parts,b}){
  if(resource==='classes'){
   if(method==='POST'&&!id){
    admin(m);const classId=key(b),courseId=text(b.courseId,'Kursus',100);if(!await one(db,'SELECT id FROM courses WHERE id=? AND active=1',[courseId]))fail(400,'Pilih kursus aktif.');
-   const kind=choice(b.kind,['private','group'],'Jenis kelas'),capacity=kind==='private'?1:integer(b.capacity,'Kapasitas grup',2,50);
+   const kind=choice(b.kind,['private','group'],'Jenis kelas');
    const total=integer(b.meetingTotal,'Jumlah pertemuan kelas',1,200),schedules=plannedSchedules(b.meetings,total),teacherId=await teacher(db,b.teacherId);
-   const pupils=b.studentIds;if(!Array.isArray(pupils)||!pupils.length||pupils.length>capacity||new Set(pupils).size!==pupils.length)fail(400,'Pilih siswa sesuai kapasitas kelas.');
+   const pupils=b.studentIds;if(!Array.isArray(pupils)||pupils.length<(kind==='group'?2:1)||pupils.length>(kind==='group'?50:1)||new Set(pupils).size!==pupils.length)fail(400,kind==='private'?'Kelas privat harus memiliki tepat satu siswa.':'Kelas grup harus memiliki 2–50 siswa.');
+   const capacity=kind==='private'?1:pupils.length;
    for(const pupil of pupils)if(!await one(db,'SELECT id FROM students WHERE id=? AND active=1',[pupil]))fail(400,'Pilih siswa aktif.');
    const roster=pupils.map(studentId=>({id:uuid(),studentId})),commands=[statement(db,'INSERT INTO tutoring_classes(id,course_id,teacher_id,name,kind,capacity,fee_rate,package_sizes,meeting_total,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',[classId,courseId,teacherId,text(b.name,'Nama kelas',120),kind,capacity,integer(b.feeRate,'Fee tutor per pertemuan',0,10000000),JSON.stringify([total]),total,stamp()])];
    for(const e of roster)commands.push(statement(db,"INSERT INTO enrollments(id,student_id,program_id,class_id,teacher_id,total,rate,status,cycle,created_at) VALUES(?,?,?,?,?,?,0,'active',1,?)",[e.id,e.studentId,courseId,classId,teacherId,total,stamp()]));
@@ -213,7 +214,7 @@ export async function schoolRoute({db,m,url,method,parts,b}){
    if(c.revision!==revision(b))fail(409,'Kelas sudah berubah. Muat ulang.','conflict');const results=await db.batch(commands);if(!results[0].meta?.changes)fail(409,'Jadwal kelas sudah berubah. Muat ulang.','conflict');await audit(db,m,'class.complete-plan',id,'Jadwal kelas dilengkapi.').run();return {ok:true,id};
   }
   if(method==='PATCH'&&!sub){
-   admin(m);const teacherId=await teacher(db,b.teacherId),kind=choice(b.kind,['private','group'],'Jenis kelas'),capacity=kind==='private'?1:integer(b.capacity,'Kapasitas grup',2,50),status=choice(b.status,['active','paused'],'Status kelas');
+   admin(m);const teacherId=await teacher(db,b.teacherId),kind=choice(b.kind,['private','group'],'Jenis kelas'),capacity=kind==='private'?1:Math.max(2,c.capacity),status=choice(b.status,['active','paused'],'Status kelas');
    if(status==='active'&&!await one(db,'SELECT id FROM courses WHERE id=? AND active=1',[c.course_id]))fail(409,'Aktifkan kursus sebelum mengaktifkan kelas.');
    const roster=await one(db,"SELECT count(*) AS n FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL",[id]);if(capacity<roster.n)fail(409,'Kapasitas tidak boleh lebih kecil dari peserta aktif.');
    if((teacherId!==c.teacher_id||status==='paused')&&await one(db,"SELECT id FROM class_meetings WHERE class_id=? AND status='scheduled' LIMIT 1",[id]))fail(409,'Selesaikan atau batalkan jadwal sebelum mengganti pengajar atau menjeda kelas.');
@@ -224,7 +225,7 @@ export async function schoolRoute({db,m,url,method,parts,b}){
   if(method==='POST'&&sub==='enroll'){
    admin(m);if(c.status!=='active')fail(409,'Kelas sedang dijeda.');const pupil=await one(db,'SELECT * FROM students WHERE id=? AND active=1',[text(b.studentId,'Siswa',100)]);if(!pupil)fail(400,'Pilih siswa aktif.');
    const total=c.meeting_total??resolvePackageTotal(b,classPackageSizes(c));if(c.meeting_total!=null&&b.total!==undefined&&b.total!==total)fail(409,'Jumlah pertemuan siswa harus sama dengan kelas.');const rate=integer(b.rate,'Tarif siswa per sesi',0,10000000),enrollmentId=key(b),cycle=(await one(db,'SELECT coalesce(max(cycle),0)+1 AS cycle FROM enrollments WHERE student_id=? AND class_id=?',[pupil.id,id])).cycle;
-   const e={id:enrollmentId,class_id:id,total};const commands=await attachFuture(db,e,[statement(db,"INSERT INTO enrollments(id,student_id,program_id,class_id,teacher_id,total,rate,status,cycle,created_at) VALUES(?,?,?,?,?,?,?,'active',?,?)",[enrollmentId,pupil.id,c.course_id,id,c.teacher_id,total,rate,cycle,stamp()])]);commands.push(audit(db,m,'package.create',enrollmentId,'Paket siswa diaktifkan dan ditautkan ke pertemuan mendatang.'));await db.batch(commands);return {ok:true,id:enrollmentId};
+   const e={id:enrollmentId,class_id:id,total};const admission=statement(db,"INSERT INTO enrollments(id,student_id,program_id,class_id,teacher_id,total,rate,status,cycle,created_at) VALUES(?,?,?,?,?,?,?,'active',?,?)",[enrollmentId,pupil.id,c.course_id,id,c.teacher_id,total,rate,cycle,stamp()]);const commands=await attachFuture(db,e,c.kind==='group'?[statement(db,"UPDATE tutoring_classes SET capacity=CASE WHEN capacity<50 AND capacity<=(SELECT count(*) FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL) THEN capacity+1 ELSE capacity END WHERE id=?",[id,id]),admission]:[admission]);commands.push(audit(db,m,'package.create',enrollmentId,'Paket siswa diaktifkan dan ditautkan ke pertemuan mendatang.'));await db.batch(commands);return {ok:true,id:enrollmentId};
   }
   if(method==='POST'&&sub==='meetings')return createMeeting(db,m,c,b);
  }
