@@ -171,6 +171,13 @@ test('Admin class popup orders scheduled meetings by proximity to the current ti
  const page=portalFixture({data:d,fetch:async()=>Response.json({meetings})});await page.event('op-class-schedule','group');const html=page.nodes.get('#modal-root').innerHTML;assert.ok(html.indexOf('1 Januari 2099')<html.indexOf('15 Januari 2099'));assert.ok(html.indexOf('15 Januari 2099')<html.indexOf('1 Februari 2099'));assert.doesNotMatch(html,/data-action="op-plan-form"|data-action="op-meeting"/);
 });
 
+test('Canceling admin schedule or teacher assignment returns to the class meeting popup',async()=>{
+ const d=data(),meeting={id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,status:'scheduled',teacher_id:'tutor',teacher_name:'Ahmad Fauzi',fee_rate:60000,revision:0},view={meeting,roster:[],attendance:null};d.school.classes[0].meeting_total=1;d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];
+ const page=portalFixture({data:d,fetch:async url=>Response.json(url.includes('meeting-history')?{meetings:[meeting]}:view)});
+ await page.event('op-class-edit-meeting','meeting');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-back-class-meetings" data-id="group"/);await page.event('op-back-class-meetings','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Jadwal terdekat tampil lebih dulu/);
+ await page.event('op-class-assignment','meeting');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-back-class-meetings" data-id="group"/);await page.event('op-back-class-meetings','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Jadwal terdekat tampil lebih dulu/);
+});
+
 
 test('Class roster lets groups grow automatically while a full private class stays at one pupil',async()=>{
  const d=data();d.school.classes[0].kind='private';d.school.classes[0].capacity=1;const page=portalFixture({data:d});await page.event('op-class','group');let html=page.nodes.get('#modal-root').innerHTML;
