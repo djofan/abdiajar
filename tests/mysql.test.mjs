@@ -16,6 +16,7 @@ test('MySQL uses verified TLS for hosting and only permits plaintext on local de
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@db.example/app',MYSQL_SSL_MODE:'disabled'}),/loopback/);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@localhost/app',MYSQL_SSL_MODE:'disabled',VERCEL:'1'}),/loopback/);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@localhost/app',MYSQL_CONNECTION_LIMIT:'100'}),/between/);
+ const serverless=mysqlConfig({MYSQL_URL:'mysql://account@db.example/abdiajar',MYSQL_CONNECTION_LIMIT:'3',VERCEL:'1'});assert.equal(serverless.connectionLimit,1);assert.equal(serverless.maxIdle,0);
 });
 
 test('MySQL conversion keeps literal text intact and preserves guarded audit statements',()=>{
