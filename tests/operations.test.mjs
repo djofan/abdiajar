@@ -54,6 +54,11 @@ test('Admin monitoring opens per class and shows pupil attendance without a peri
  assert.match(html,/Semua pertemuan/);assert.doesNotMatch(html,/ops-period|Tampilkan periode/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Belum dicatat <strong>0/);assert.match(html,/Laporan terbit <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
 });
 
+test('Admin report list excludes classes belonging to archived courses',()=>{
+ const d=data();d.programs.push({id:'english',name:'Bahasa Inggris',active:0},{id:'old-math',name:'Matematika SD Terarah',active:0});d.school.classes.push({id:'english-class',course_id:'english',course_name:'Bahasa Inggris',name:'English Conversation Raka',status:'paused',kind:'private'},{id:'old-math-class',course_id:'old-math',course_name:'Matematika SD Terarah',name:'Grup Matematika Cendekia',status:'paused',kind:'group'});
+ const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');assert.match(html,/Grup &lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/English Conversation Raka|Grup Matematika Cendekia|Matematika SD Terarah|Bahasa Inggris/);
+});
+
 test('Course and class screens escape names and show the class kind and one meeting rate',()=>{
  const page=portalFixture({data:data()}),html=page.run('ops.coursesPage()');
  assert.match(html,/Grup/);assert.match(html,/60.000/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>unsafe/);assert.match(html,/Buat kelas/);
