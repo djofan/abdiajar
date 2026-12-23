@@ -25,6 +25,13 @@ test('Group capacity follows selected pupils and grows automatically when anothe
  assert.equal(f.DB.db.prepare('SELECT capacity FROM tutoring_classes WHERE id=?').get(id).capacity,3);assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM sessions WHERE enrollment_id=?').get(joined.data.id).n,6);
 });
 
+test('Admin may create a class without meeting times and schedule its full plan later',async t=>{
+ const f=await setup(t),created=await f.request('admin','classes','POST',body(f,{meetings:[]}));assert.equal(created.status,200,JSON.stringify(created.data));const id=created.data.id;
+ assert.equal(f.DB.db.prepare('SELECT meeting_total FROM tutoring_classes WHERE id=?').get(id).meeting_total,6);assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').get(id).n,0);
+ const first=await f.request('admin','classes/'+id+'/complete-plan','POST',{meetings:schedules(1),revision:0});assert.equal(first.status,200,JSON.stringify(first.data));assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').get(id).n,1);
+ const rest=await f.request('admin','classes/'+id+'/complete-plan','POST',{meetings:schedules(6).slice(1),revision:1});assert.equal(rest.status,200,JSON.stringify(rest.data));assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').get(id).n,6);
+});
+
 test('Missing schedules, invalid participants and schedule conflicts leave no partial class or roster',async t=>{
  const f=await setup(t);
  for(const changes of [{meetings:schedules(5)},{meetingTotal:0},{studentIds:[f.student,f.student]},{kind:'private',studentIds:[f.student,f.other]},{meetings:[schedules(1)[0],...schedules(5)]}]){

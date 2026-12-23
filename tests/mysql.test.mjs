@@ -177,6 +177,14 @@ test('MySQL fixed class plans create equal group totals and all sessions atomica
  assert.equal((await f.DB.prepare("SELECT count(*) AS n FROM tutoring_classes WHERE name='Bentrok'").first()).n,0);
 });
 
+test('MySQL accepts a class without times and fills meeting slots one by one',integration,async t=>{
+ const f=await mysqlFixture(t),id=await f.create('classes',{courseId:'math',name:'Privat Nadia',teacherId:f.teacher,kind:'private',feeRate:65000,meetingTotal:2,studentIds:[f.student],meetings:[]});
+ assert.equal((await f.DB.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').bind(id).first()).n,0);
+ const first=await f.request('admin','classes/'+id+'/complete-plan','POST',{meetings:[{date:'2099-11-01',time:'10:00',duration:60,mode:'Daring'}],revision:0});assert.equal(first.status,200,JSON.stringify(first.data));
+ const second=await f.request('admin','classes/'+id+'/complete-plan','POST',{meetings:[{date:'2099-11-02',time:'10:00',duration:60,mode:'Daring'}],revision:1});assert.equal(second.status,200,JSON.stringify(second.data));
+ assert.equal((await f.DB.prepare('SELECT count(*) AS n FROM class_meetings WHERE class_id=?').bind(id).first()).n,2);
+});
+
 
 test('MySQL student creation atomically links profile, login ID and WhatsApp without an email',integration,async t=>{
  const f=await mysqlFixture(t),id=crypto.randomUUID(),body={id,createAccount:true,name:'Nadia Rahma',grade:'6 SD',school:'SD Harapan',loginId:'nadia.rahma',phone:'0812 3456 7890'};

@@ -191,7 +191,7 @@ export async function schoolRoute({db,m,url,method,parts,b}){
   if(method==='POST'&&!id){
    admin(m);const classId=key(b),courseId=text(b.courseId,'Kursus',100);if(!await one(db,'SELECT id FROM courses WHERE id=? AND active=1',[courseId]))fail(400,'Pilih kursus aktif.');
    const kind=choice(b.kind,['private','group'],'Jenis kelas');
-   const total=integer(b.meetingTotal,'Jumlah pertemuan kelas',1,200),schedules=plannedSchedules(b.meetings,total),teacherId=await teacher(db,b.teacherId);
+   const total=integer(b.meetingTotal,'Jumlah pertemuan kelas',1,200),schedules=b.meetings===undefined||Array.isArray(b.meetings)&&b.meetings.length===0?[]:plannedSchedules(b.meetings,total),teacherId=await teacher(db,b.teacherId);
    const pupils=b.studentIds;if(!Array.isArray(pupils)||pupils.length<(kind==='group'?2:1)||pupils.length>(kind==='group'?50:1)||new Set(pupils).size!==pupils.length)fail(400,kind==='private'?'Kelas privat harus memiliki tepat satu siswa.':'Kelas grup harus memiliki 2–50 siswa.');
    const capacity=kind==='private'?1:pupils.length;
    for(const pupil of pupils)if(!await one(db,'SELECT id FROM students WHERE id=? AND active=1',[pupil]))fail(400,'Pilih siswa aktif.');
@@ -207,7 +207,7 @@ export async function schoolRoute({db,m,url,method,parts,b}){
   if(method==='POST'&&sub==='complete-plan'){
    admin(m);const existing=await one(db,'SELECT count(*) AS n FROM class_meetings WHERE class_id=?',[id]);
    const total=integer(c.meeting_total,'Jumlah pertemuan kelas',1,200),missing=total-existing.n;if(missing<=0)fail(409,'Seluruh pertemuan kelas sudah dijadwalkan.');
-   const schedules=plannedSchedules(b.meetings,missing),roster=await all(db,"SELECT id FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL",[id]);
+   if(!Array.isArray(b.meetings)||b.meetings.length<1||b.meetings.length>missing)fail(400,'Isi satu atau beberapa jadwal sesuai sisa pertemuan kelas.');const schedules=b.meetings.map(scheduleInput),roster=await all(db,"SELECT id FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL",[id]);
    const nonce=uuid(),lock=statement(db,'UPDATE tutoring_classes SET revision=revision+1,plan_token=? WHERE id=? AND revision=? AND (SELECT count(*) FROM class_meetings WHERE class_id=?)=?',[nonce,id,revision(b),id,existing.n]);
    // A stale plan must fail before any additional meeting is inserted.
    const commands=[lock,...planCommands(db,m,c,schedules,roster,nonce)];
