@@ -173,9 +173,10 @@ test('Admin class popup orders scheduled meetings by proximity to the current ti
 
 test('Canceling admin schedule or teacher assignment returns to the class meeting popup',async()=>{
  const d=data(),meeting={id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,status:'scheduled',teacher_id:'tutor',teacher_name:'Ahmad Fauzi',fee_rate:60000,revision:0},view={meeting,roster:[],attendance:null};d.school.classes[0].meeting_total=1;d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];
- const page=portalFixture({data:d,fetch:async url=>Response.json(url.includes('meeting-history')?{meetings:[meeting]}:view)});
+ const requests=[],page=portalFixture({data:d,fetch:async url=>{requests.push(url);return Response.json(url.includes('meeting-history')?{meetings:[meeting]}:view);}});await page.event('op-class-schedule','group');assert.equal(requests.length,1);
  await page.event('op-class-edit-meeting','meeting');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-back-class-meetings" data-id="group"/);await page.event('op-back-class-meetings','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Jadwal terdekat tampil lebih dulu/);
  await page.event('op-class-assignment','meeting');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-back-class-meetings" data-id="group"/);await page.event('op-back-class-meetings','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Jadwal terdekat tampil lebih dulu/);
+ assert.equal(requests.length,1,'Open, edit, assignment and cancel reuse one loaded meeting history.');
 });
 
 
