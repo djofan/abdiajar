@@ -38,7 +38,12 @@ test('Backup access covers only assigned lesson records; tuition, other sessions
  const b=await f.request('teacher2','bootstrap?student='+f.student);assert.equal(b.status,200);
  assert.deepEqual(b.data.sessions.map(s=>s.class_meeting_id),[f.meeting]);assert.equal(b.data.enrollments.length,0);assert.equal(b.data.invoices.length,0);assert.equal(b.data.results.length,0);assert.equal(b.data.finance.outstanding,0);
  assert.equal(b.data.selected.student_email,null);
- assert.ok(b.data.school.classes.some(c=>c.id===f.classId));assert.equal(b.data.school.packages.some(e=>e.class_id===f.classId),false);
+ assert.equal(b.data.school.classes.some(c=>c.id===f.classId),false);assert.equal(b.data.school.packages.some(e=>e.class_id===f.classId),false);
+ const period='school?from=2099-08-01&to=2099-08-31',primarySchool=(await f.request('teacher',period)).data,backupSchool=(await f.request('teacher2',period)).data;
+ assert.ok(primarySchool.classes.some(c=>c.id===f.classId));assert.equal(backupSchool.classes.some(c=>c.id===f.classId),false);
+ assert.deepEqual(primarySchool.meetings.map(x=>x.id),[f.next]);assert.deepEqual(backupSchool.meetings.map(x=>x.id),[f.meeting]);
+ assert.equal((await f.request('teacher','meetings/'+f.meeting)).status,403);
+ assert.equal((await f.request('teacher2','meetings/'+f.meeting)).status,200);
  assert.equal((await f.request('teacher2','meetings/'+f.next)).status,403);
  assert.equal((await f.request('teacher2','classes/'+f.classId+'/meetings','POST',{date:'2099-08-16',time:'10:00',duration:60,mode:'Daring'})).status,403);
  assert.equal((await f.request('teacher2','students/'+f.student,'PATCH',{goal:10,revision:0})).status,403);

@@ -40,6 +40,15 @@ test('Teacher absences list only meetings assigned to that teacher, including ba
  const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');assert.match(html,/Absensi siswa/);assert.match(html,/Kelas sendiri/);assert.match(html,/Kelas pengganti/);assert.doesNotMatch(html,/Kelas tutor lain|Absensi per siswa|Laporan harian/);
 });
 
+test('Teacher class list and details exclude classes assigned to another teacher',async()=>{
+ const d=data();d.user.role='teacher';d.user.id='teacher-a';d.school.classes=[{...d.school.classes[0],id:'own',name:'Kelas Saya',teacher_id:'teacher-a'},{...d.school.classes[0],id:'other',name:'Kelas Pengajar Lain',teacher_id:'teacher-b'}];
+ d.school.upcoming=[{id:'own-meeting',teacher_id:'teacher-a',class_id:'own',class_name:'Kelas Saya',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other-meeting',teacher_id:'teacher-b',class_id:'other',class_name:'Kelas Pengajar Lain',date:'2099-01-01',time:'12:00',duration:60,participants:1,kind:'private',status:'scheduled'}];
+ const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/Kelas Saya/);assert.doesNotMatch(html,/Kelas Pengajar Lain/);
+ await page.event('op-class','other');assert.equal(page.nodes.get('#modal-root')?.innerHTML||'','');
+ await page.event('op-class-schedule','other');assert.doesNotMatch(page.run('ops.meetingsPage()'),/Pilihan kelas|Kelas Pengajar Lain/);
+ assert.match(page.run('ops.meetingsPage()'),/Kelas Saya/);
+});
+
 test('Student account choices exclude accounts already linked to another active pupil',()=>{
  const d=data();d.members=[{id:'one',email:'one@test.id',loginId:'siswa-1',name:'Siswa Satu',role:'student',active:1},{id:'two',email:'two@test.id',loginId:'siswa-2',name:'Siswa Dua',role:'student',active:1}];d.students=[{id:'pupil',name:'Satu',active:1,student_email:'one@test.id'}];
  const page=portalFixture({data:d});page.run('studentForm()');
@@ -180,8 +189,8 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  assert.match(html,/data-action="op-attendance"/);assert.match(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
 });
 
-test('Teacher opens subject materials from a class meeting without a separate materials menu',async()=>{
- const d=data();d.user.role='teacher';d.user.id='tutor';d.materials=[{id:'pecahan',title:'Pecahan jadi mudah',subject:'Matematika',type:'Ringkasan',mins:8,content:'Pecahan 1/2'}];const view={meeting:{id:'meeting',class_id:'group',class_name:'Kelas Matematika',status:'scheduled',date:'2099-01-01',time:'10:00',duration:60,teacher_id:'tutor',teacher_name:'Tutor',fee_rate:50000},roster:[],attendance:null};
+test('Teacher opens subject materials from an assigned meeting without needing the class list',async()=>{
+ const d=data();d.user.role='teacher';d.user.id='tutor';d.school.classes=[];d.materials=[{id:'pecahan',title:'Pecahan jadi mudah',subject:'Matematika',type:'Ringkasan',mins:8,content:'Pecahan 1/2'}];const view={meeting:{id:'meeting',class_id:'group',course_id:'math',class_name:'Kelas Matematika',status:'scheduled',date:'2099-01-01',time:'10:00',duration:60,teacher_id:'tutor',teacher_name:'Tutor',fee_rate:50000},roster:[],attendance:null};
  const page=portalFixture({data:d,fetch:async()=>Response.json(view)});assert.equal(page.run('navItems().some(x=>x[0]==="materi")'),false);await page.event('op-meeting','meeting');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Materi belajar/);assert.match(html,/Pecahan jadi mudah/);assert.match(html,/data-action="material" data-id="pecahan"/);await page.event('material','pecahan');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Pecahan 1\/2/);
 });
 
@@ -278,7 +287,7 @@ test('Admin navigation uses concise names and hides the courses tab while teache
  assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan','Fee','Pembayaran Siswa','Akses Akun']);
  let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
  await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
- page.run("d.user.role='teacher'");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi');assert.equal(teacher.find(x=>x[0]==='kursus')[1],'Kelas');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');assert.equal(teacher.some(x=>['laporan','jadwal','absensi'].includes(x[0])),false);
+ page.run("d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi');assert.equal(teacher.find(x=>x[0]==='kursus')[1],'Kelas');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');assert.equal(teacher.some(x=>['laporan','jadwal','absensi'].includes(x[0])),false);
  html=page.run('ops.coursesPage()');assert.match(html,/class="page-title"|>Kelas</);assert.doesNotMatch(html,/Kursus &amp; kelas|data-action="op-catalog-view"|>Kursus<\/button>/);assert.match(html,/Lihat kelas/);
 });
 
