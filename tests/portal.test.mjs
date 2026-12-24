@@ -27,6 +27,16 @@ test('Student screens identify their own profile without a pupil selector while 
  for(const role of ['admin','teacher']){page.run(`d.user.role=${JSON.stringify(role)}`);assert.match(page.run('studentContext()'),/id="student-select"/);}
 });
 
+test('Account access list filters admin, teacher and student roles',async()=>{
+ const data=exampleData();data.user.role='admin';data.members=[{id:'admin',name:'Admin Abdiajar',loginId:'admin',role:'admin',active:1,connected:1},{id:'teacher',name:'Siti Aminah',loginId:'siti',role:'teacher',active:1,connected:1},{id:'student',name:'Raka Pratama',loginId:'raka',role:'student',active:1,connected:1}];
+ const page=portalFixture({data,hash:'#akses'});
+ for(const [role,name,other] of [['Admin','Admin Abdiajar','Siti Aminah'],['Pengajar','Siti Aminah','Raka Pratama'],['Siswa','Raka Pratama','Admin Abdiajar']]){
+  page.context.filterEvent={target:{closest:selector=>selector==='[data-action]'?{dataset:{action:'filter',filter:'accounts',id:role}}:null},preventDefault(){}};
+  await page.run('click(filterEvent)');const html=page.run('members()');
+  assert.match(html,new RegExp(name));assert.doesNotMatch(html,new RegExp(other));assert.match(html,new RegExp(`data-filter="accounts" data-id="${role}" aria-pressed="true"`));
+ }
+});
+
 test('Student login loads its own profile regardless of old query or cached pupil choices',async()=>{
  const data=exampleData(),requests=[];const page=portalFixture({fetch:async url=>{requests.push(url);return Response.json(data);}});
  page.location.search='?student=somebody-else';page.context.sessionStorage.getItem=()=>JSON.stringify({user:data.user.id,student:'old-other-pupil'});
