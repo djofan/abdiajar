@@ -176,6 +176,32 @@ test('Teacher monitoring retains its upcoming meetings and selectable period',()
  assert.match(html,/Pertemuan mendatang/);assert.match(html,/Tampilkan periode/);assert.match(html,/Riwayat pada periode terpilih/);
 });
 
+test('Fee period button shows loading until the selected period is loaded',async()=>{
+ const d=data();let finish;const response=new Promise(resolve=>{finish=resolve;});
+ const page=portalFixture({data:d,hash:'#fee',fetch:async()=>response});
+ const states=new Set(),button={textContent:'Tampilkan periode',isConnected:true,disabled:false,classList:{add:x=>states.add(x),remove:x=>states.delete(x)},setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];}};
+ const form={dataset:{form:'op-period'},values:{from:'2026-10-01',to:'2026-10-31'},querySelector:selector=>selector==='button[type="submit"]'?button:null};
+ page.context.FormData=class {constructor(f){return new Map(Object.entries(f.values));}};
+ page.context.periodEvent={target:{closest:()=>form},preventDefault(){}};
+ const pending=page.run('submitForm(periodEvent)');
+ assert.equal(button.textContent,'Memuat periode…');assert.ok(states.has('ops-period-loading'));assert.equal(button['aria-busy'],'true');
+ finish(Response.json(d));await pending;
+ assert.equal(button.textContent,'Tampilkan periode');assert.equal(states.size,0);assert.equal(button['aria-busy'],undefined);
+ assert.equal(page.run('ops.periodQuery()'),'&from=2026-10-01&to=2026-10-31');
+});
+
+test('Failed period loading restores the button and previous period',async()=>{
+ const d=data(),page=portalFixture({data:d,hash:'#fee',fetch:async()=>{throw new Error('Koneksi terputus');}});
+ const previous=page.run('ops.periodQuery()');
+ const states=new Set(),button={textContent:'Tampilkan periode',isConnected:true,disabled:false,classList:{add:x=>states.add(x),remove:x=>states.delete(x)},setAttribute(name,value){this[name]=value;},removeAttribute(name){delete this[name];}};
+ const form={dataset:{form:'op-period'},values:{from:'2026-09-01',to:'2026-09-30'},querySelector:selector=>selector==='button[type="submit"]'?button:null};
+ page.context.FormData=class {constructor(f){return new Map(Object.entries(f.values));}};
+ page.context.periodEvent={target:{closest:()=>form},preventDefault(){}};
+ await page.run('submitForm(periodEvent)');
+ assert.equal(button.textContent,'Tampilkan periode');assert.equal(states.size,0);assert.equal(button['aria-busy'],undefined);
+ assert.equal(page.run('ops.periodQuery()'),previous);
+});
+
 test('Custom course package disables and clears presets, and re-enables them when deselected',()=>{
  const page=portalFixture({data:data()}),presets=[{checked:true,disabled:false},{checked:true,disabled:false},{checked:true,disabled:false}],box={hidden:true},input={disabled:true};
  const settings={querySelector:s=>s==='[data-package-setting-custom]'?box:input,querySelectorAll:()=>presets},form={querySelector:()=>settings};

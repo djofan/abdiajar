@@ -276,7 +276,7 @@ export async function submit({kind,id,rev,command,v,num,values}){
  else if(kind==='op-payroll-void'){await ui.write('payroll/'+id,{action:'void',reason:v('reason'),revision:rev},'PATCH','Draf dibatalkan; riwayat tetap tersimpan.');}
  else if(kind==='op-payment'){await ui.write('invoices/'+id,{action:'record-payment',paidOn:v('paidOn'),reference:v('reference'),method:v('method'),revision:rev},'PATCH','Pembayaran manual dicatat lunas.');}
  else if(kind==='op-renew'){await ui.write('enrollments/'+id+'/renew',{id:command,packageChoice:v('packageChoice'),total:num('total'),rate:num('rate'),revision:rev},'POST','Paket baru dibuat tanpa mengubah riwayat lama.');}
- else if(kind==='op-period'){period={from:v('from'),to:v('to')};await ui.refresh();}
+ else if(kind==='op-period'){const previous=period;period={from:v('from'),to:v('to')};try{await ui.refresh();}catch(error){period=previous;throw error;}}
  else if(kind==='op-summary'){summaryView=await ui.api('lesson-summary?from='+v('from')+'&to='+v('to')+(v('allStudents')==='yes'?'':'&student='+ui.selectedId()));ui.releaseBusy();showSummary();}
  else return false;
  return true;
