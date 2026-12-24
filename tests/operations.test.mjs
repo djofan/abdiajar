@@ -61,6 +61,27 @@ test('Admin report meetings are ordered by proximity to the current time',async(
  assert.ok(html.indexOf('15 Januari 2099')<html.indexOf('1 Februari 2099'));
 });
 
+test('Meeting and report details show loading while the server responds',async()=>{
+ const d=data();let finish;const response=new Promise(resolve=>{finish=resolve;});
+ const page=portalFixture({data:d,fetch:async url=>url.includes('meeting-history')?response:Response.json({meeting:{id:'meeting',class_id:'group',class_name:'Grup A',kind:'group',date:'2099-01-01',time:'10:00',duration:60,status:'scheduled',fee_rate:60000},roster:[],attendance:null})});
+ const loading=page.event('op-class-meetings','group');
+ assert.match(page.nodes.get('#modal-root').innerHTML,/role="status" aria-live="polite"/);
+ assert.match(page.nodes.get('#modal-root').innerHTML,/Menyiapkan laporan kelas/);
+ finish(Response.json({meetings:[]}));await loading;
+ const detail=page.event('op-meeting','meeting');
+ assert.match(page.nodes.get('#modal-root').innerHTML,/Menyiapkan absensi dan laporan/);
+ await detail;
+});
+
+test('Failed detail loading shows a dismissible error',async()=>{
+ const page=portalFixture({data:data(),fetch:async()=>{throw new Error('Koneksi terputus');}});
+ await page.event('op-class-schedule','group');
+ const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Gagal memuat data/);
+ assert.match(html,/Koneksi terputus/);
+ assert.match(html,/data-action="close"/);
+});
+
 test('Admin report list excludes classes belonging to archived courses',()=>{
  const d=data();d.programs.push({id:'english',name:'Bahasa Inggris',active:0},{id:'old-math',name:'Matematika SD Terarah',active:0});d.school.classes.push({id:'english-class',course_id:'english',course_name:'Bahasa Inggris',name:'English Conversation Raka',status:'paused',kind:'private'},{id:'old-math-class',course_id:'old-math',course_name:'Matematika SD Terarah',name:'Grup Matematika Cendekia',status:'paused',kind:'group'});
  const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');assert.match(html,/Grup &lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/English Conversation Raka|Grup Matematika Cendekia|Matematika SD Terarah|Bahasa Inggris/);
