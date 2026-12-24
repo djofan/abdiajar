@@ -37,6 +37,15 @@ test('Account access list filters admin, teacher and student roles',async()=>{
  }
 });
 
+test('Admin account list confirms deletion and never offers deleting the current account',async()=>{
+ const data=exampleData();data.user={id:'admin',name:'Admin Abdiajar',role:'admin'};data.members=[{id:'admin',name:'Admin Abdiajar',loginId:'admin',role:'admin',active:1,connected:1},{id:'teacher',name:'Siti Aminah',loginId:'siti',role:'teacher',active:1,connected:1}];
+ const requests=[],page=portalFixture({data,hash:'#akses',fetch:async(url,options)=>{requests.push({url,method:options?.method});return Response.json(options?.method==='DELETE'?{ok:true}:{...data,members:data.members.filter(m=>m.id!=='teacher')});}});
+ const html=page.run('members()');assert.match(html,/data-action="member-delete" data-id="teacher"/);assert.doesNotMatch(html,/data-action="member-delete" data-id="admin"/);
+ await page.event('member-delete','teacher');const dialog=page.nodes.get('#modal-root').innerHTML;
+ assert.match(dialog,/Hapus akun\?/);assert.match(dialog,/Siti Aminah/);assert.match(dialog,/Riwayat belajar, absensi, dan pembayaran tetap tersimpan/);assert.equal(requests.length,0);
+ await page.event('member-delete-confirm','teacher');assert.ok(requests.some(r=>r.url==='/api/members/teacher'&&r.method==='DELETE'));
+});
+
 test('Student login loads its own profile regardless of old query or cached pupil choices',async()=>{
  const data=exampleData(),requests=[];const page=portalFixture({fetch:async url=>{requests.push(url);return Response.json(data);}});
  page.location.search='?student=somebody-else';page.context.sessionStorage.getItem=()=>JSON.stringify({user:data.user.id,student:'old-other-pupil'});

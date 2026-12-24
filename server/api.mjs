@@ -64,7 +64,7 @@ async function bootstrap(db,m,url,env){
  studentId?all(db,`${requestSelect} WHERE e.student_id=?${teacherScope} ORDER BY r.created_at DESC LIMIT 200`,args):[],
  studentId?all(db,`${invoiceSelect} WHERE e.student_id=?${teacherScope} ORDER BY i.created_at DESC LIMIT 500`,args):[],
  studentId&&primaryPupil?all(db,"SELECT id,type,started,submitted,correct,score,student_id FROM attempts WHERE student_id=? AND status='submitted' ORDER BY submitted DESC LIMIT 100",[studentId]):[],
- m.role==='admin'?all(db,'SELECT m.id,m.email AS accountKey,m.contact_email AS email,m.phone,l.login_id AS loginId,m.name,m.role,m.active,EXISTS(SELECT 1 FROM auth_credentials c WHERE c.member_id=m.id) AS connected FROM members m LEFT JOIN auth_login_ids l ON l.member_id=m.id WHERE m.role IN (\'admin\',\'teacher\',\'student\') ORDER BY m.created_at'):all(db,"SELECT id,name,role,active FROM members WHERE active=1 AND role IN ('teacher','admin')"),
+ m.role==='admin'?all(db,'SELECT m.id,m.email AS accountKey,m.contact_email AS email,m.phone,l.login_id AS loginId,m.name,m.role,m.active,EXISTS(SELECT 1 FROM auth_credentials c WHERE c.member_id=m.id) AS connected FROM members m JOIN auth_login_ids l ON l.member_id=m.id WHERE m.role IN (\'admin\',\'teacher\',\'student\') ORDER BY m.created_at'):all(db,"SELECT id,name,role,active FROM members WHERE active=1 AND role IN ('teacher','admin')"),
  all(db,'SELECT material_id FROM material_reads WHERE user_id=?',[m.user_id]),one(db,"SELECT * FROM settings WHERE id='org'"),m.role==='admin'?all(db,'SELECT a.*,m.name AS actor FROM audit_log a JOIN members m ON m.id=a.member_id ORDER BY a.created_at DESC LIMIT 40'):[],
  one(db,"SELECT * FROM attempts WHERE user_id=? AND status='active'",[m.user_id]),courseCatalog(db),schoolData(db,m,url.searchParams)]);
  const ids=invoices.map(i=>i.id);const orders=ids.length?await all(db,`SELECT * FROM payment_orders WHERE invoice_id IN (${ids.map(()=>'?').join(',')}) ORDER BY created_at DESC`,ids):[];
@@ -74,7 +74,7 @@ async function bootstrap(db,m,url,env){
 }
 export async function handleApi(request,env){try{
  const url=new URL(request.url),parts=url.pathname.replace(/^\/api\/?/,'').split('/').filter(Boolean);const method=request.method,notification=method==='POST'&&parts.join('/')==='payments/midtrans/notification';
- if(!['GET','POST','PATCH'].includes(method))fail(405,'Metode tidak didukung.');
+ if(!['GET','POST','PATCH','DELETE'].includes(method))fail(405,'Metode tidak didukung.');
  if(method!=='GET'){if(!notification&&(request.headers.get('origin')!==url.origin||request.headers.get('sec-fetch-site')==='cross-site'))fail(403,'Permintaan harus berasal dari aplikasi Abdiajar.','csrf');if(!request.headers.get('content-type')?.startsWith('application/json'))fail(415,'Gunakan format JSON.');}
  if(!env.DB)fail(503,'Database belum tersedia. Hubungi admin.','database_unavailable');const db=env.DB.withSession?env.DB.withSession('first-primary'):env.DB;
  let b={};if(method!=='GET'){const raw=await request.text();if(raw.length>60000)fail(413,'Data terlalu besar.');try{b=JSON.parse(raw);}catch{fail(400,'Data JSON tidak valid.');}if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Isi permintaan tidak valid.');}
@@ -131,10 +131,29 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
    await db.batch([stmt(db,'INSERT INTO members(id,email,contact_email,phone,name,role,created_at) VALUES(?,?,?,?,?,?,?)',[key,address||'member:'+key,address,number,name,role,stamp()]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?)',[key,identifier]),...(role==='student'?[accountStudent(db,key,name,address||'member:'+key)]:[]),auditStatement(db,m,'member.create',key,`Akses ${role} ditambahkan: ${name}`)]);return {ok:true,id:key,loginId:identifier};
   }
   if(method==='PATCH'){
-   const target=await one(db,'SELECT m.*,l.login_id FROM members m LEFT JOIN auth_login_ids l ON l.member_id=m.id WHERE m.id=?',[entity]);if(!target||!accountRoles.includes(target.role))fail(404,'Akun tidak ditemukan.');if(target.id===m.id)fail(409,'Gunakan Profil untuk mengubah nama sendiri. ID, peran, dan akses admin yang sedang dipakai tidak dapat diubah.');
+   if(entity===m.id)fail(409,'Gunakan Profil untuk mengubah nama sendiri. ID, peran, dan akses admin yang sedang dipakai tidak dapat diubah.');
+   const target=await one(db,'SELECT m.*,l.login_id FROM members m JOIN auth_login_ids l ON l.member_id=m.id WHERE m.id=?',[entity]);if(!target||!accountRoles.includes(target.role))fail(404,'Akun tidak ditemukan.');
    const role=choice(b.role,accountRoles,'Peran'),active=b.active===false?0:1,identifier=b.loginId===undefined?target.login_id||await availableLoginId(db,target.email):loginId(b.loginId),address=b.email===undefined?target.contact_email:email(typeof b.email==='string'?b.email.trim():b.email),number=b.phone===undefined?target.phone:phone(b.phone);
    if(!active||!['admin','teacher'].includes(role)){const assigned=await one(db,"SELECT id FROM enrollments WHERE teacher_id=? AND status='active' UNION ALL SELECT id FROM class_meetings WHERE teacher_id=? AND status='scheduled' LIMIT 1",[entity,entity]);if(assigned)fail(409,'Alihkan kelas aktif pengajar ini sebelum mengubah aksesnya.');}
    await db.batch([stmt(db,'UPDATE members SET name=?,role=?,active=?,contact_email=?,phone=? WHERE id=?',[text(b.name,'Nama',100),role,active,address,number,entity]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?) ON CONFLICT(member_id) DO UPDATE SET login_id=excluded.login_id',[entity,identifier]),stmt(db,'DELETE FROM auth_sessions WHERE member_id=?',[entity]),stmt(db,"UPDATE auth_tokens SET consumed_at=?,consume_nonce='revoked' WHERE member_id=? AND consumed_at IS NULL",[Date.now(),entity]),...(role==='student'&&active?[accountStudent(db,entity,text(b.name,'Nama',100),target.email)]:[]),auditStatement(db,m,'member.update',entity,'ID login, kontak, peran, atau status akun diperbarui.')]);return {ok:true,id:entity,loginId:identifier};
+  }
+  if(method==='DELETE'&&entity){
+   if(entity===m.id)fail(409,'Akun admin yang sedang dipakai tidak dapat dihapus.');
+   const target=await one(db,'SELECT m.id,m.name,m.role,l.login_id FROM members m JOIN auth_login_ids l ON l.member_id=m.id WHERE m.id=?',[entity]);
+   if(!target||!accountRoles.includes(target.role))fail(404,'Akun tidak ditemukan.');
+   if(['admin','teacher'].includes(target.role)){
+    const assigned=await one(db,"SELECT id FROM tutoring_classes WHERE teacher_id=? AND status='active' UNION ALL SELECT id FROM enrollments WHERE teacher_id=? AND status='active' UNION ALL SELECT id FROM class_meetings WHERE teacher_id=? AND status='scheduled' LIMIT 1",[entity,entity,entity]);
+    if(assigned)fail(409,'Alihkan kelas dan pertemuan aktif pengajar ini sebelum menghapus akunnya.');
+   }
+   await db.batch([
+    stmt(db,"UPDATE members SET active=0,email=?,contact_email=NULL,phone='',user_id=NULL WHERE id=?",['deleted:'+entity,entity]),
+    stmt(db,'DELETE FROM auth_sessions WHERE member_id=?',[entity]),
+    stmt(db,'DELETE FROM auth_tokens WHERE member_id=?',[entity]),
+    stmt(db,'DELETE FROM auth_credentials WHERE member_id=?',[entity]),
+    stmt(db,'DELETE FROM auth_login_ids WHERE member_id=?',[entity]),
+    auditStatement(db,m,'member.delete',entity,'Akses akun dihapus: '+target.name),
+   ]);
+   return {ok:true,id:entity};
   }
  }
  if(resource==='enrollments'){

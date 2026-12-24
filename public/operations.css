@@ -53,6 +53,7 @@
 @media (prefers-reduced-motion:reduce){.ops-period-loading::before{animation:none;border-color:#fff}}
 .ops-period>p{font-size:14px;color:#63718a;line-height:1.8;margin:16px 0 0}
 .ops-fee-create{margin:0 0 22px}
+.account-actions .danger{color:#b54750}
 .ops-meeting-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .ops-meeting{display:flex;flex-direction:column;justify-content:space-between;gap:20px}
 .ops-meeting h2{font-size:20px;line-height:1.6;margin:14px 0 10px}
