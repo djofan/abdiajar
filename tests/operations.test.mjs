@@ -134,6 +134,25 @@ test('Payroll form lists only active teacher accounts',async()=>{
  assert.doesNotMatch(html,/Admin Abdiajar|Guru Arsip|Raka Pratama/);
 });
 
+test('Admin fee page starts with teachers and keeps attendance and recaps under each teacher',async()=>{
+ const d=data();d.members=[{id:'ahmad',name:'Ahmad Fauzi',role:'teacher',active:1},{id:'siti',name:'Siti Aminah',role:'teacher',active:1},{id:'admin',name:'Admin Abdiajar',role:'admin',active:1}];
+ d.school.attendance=[{id:'attendance-a',teacher_id:'ahmad',teacher_name:'Ahmad Fauzi',class_name:'Kelas Ahmad',meeting_id:'meeting-a',date:'2026-12-01',time:'10:00',kind:'private',fee_rate:75000,status:'approved'},{id:'attendance-s',teacher_id:'siti',teacher_name:'Siti Aminah',class_name:'Kelas Siti',meeting_id:'meeting-s',date:'2026-12-02',time:'10:00',kind:'group',fee_rate:60000,status:'pending'},{id:'attendance-admin',teacher_id:'admin',teacher_name:'Admin Abdiajar',class_name:'Kelas Admin',meeting_id:'meeting-admin',date:'2026-12-03',time:'10:00',kind:'private',fee_rate:50000,status:'approved'}];
+ d.school.batches=[{id:'batch-a',teacher_id:'ahmad',teacher_name:'Ahmad Fauzi',period_start:'2026-11-01',period_end:'2026-11-30',due:'2026-12-05',meetings:1,total:70000,status:'paid'}];
+ const page=portalFixture({data:d,hash:'#fee'});let html=page.run('ops.feesPage()');
+ assert.match(html,/Daftar pengajar/);assert.match(html,/Ahmad Fauzi/);assert.match(html,/Siti Aminah/);assert.doesNotMatch(html,/Admin Abdiajar|Kelas Ahmad|Kelas Siti|Rincian rekap/);
+ await page.event('op-fee-teacher','ahmad');html=page.run('ops.feesPage()');
+ assert.match(html,/Kelas Ahmad|Riwayat rekap fee|Rp75.000|Rp70.000|Buat rekap fee/);assert.doesNotMatch(html,/Kelas Siti/);
+ await page.event('op-payroll-form','ahmad');const form=page.nodes.get('#modal-root').innerHTML;
+ assert.match(form,/name="teacherId" value="ahmad"/);assert.doesNotMatch(form,/<select name="teacherId"|Siti Aminah/);
+ await page.event('op-fee-all');assert.match(page.run('ops.feesPage()'),/Daftar pengajar/);
+});
+
+test('Teacher fee page shows only that teacher without the admin list',()=>{
+ const d=data();d.user={id:'siti',name:'Siti Aminah',role:'teacher'};d.members=[{id:'siti',name:'Siti Aminah',role:'teacher',active:1}];d.school.attendance=[{id:'own',teacher_id:'siti',class_name:'Kelas Saya',date:'2026-12-01',time:'10:00',kind:'private',fee_rate:60000,status:'approved'},{id:'other',teacher_id:'ahmad',class_name:'Kelas Lain',date:'2026-12-02',time:'10:00',kind:'group',fee_rate:75000,status:'approved'}];
+ const html=portalFixture({data:d,hash:'#fee'}).run('ops.feesPage()');
+ assert.match(html,/Fee mengajar saya|Kelas Saya/);assert.doesNotMatch(html,/Daftar pengajar|Kelas Lain|Buat rekap fee/);
+});
+
 test('Course settings and class details show saved meeting package options instead of a fixed eight sessions',async()=>{
  const d=data();d.programs[0].package_sizes=[4,6,8,12];d.school.classes[0].package_sizes=null;
  const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/4 \/ 6 \/ 8 \/ 12 pertemuan atau Custom/);
