@@ -126,6 +126,14 @@ test('Payroll details open from the server response and lock payment controls af
  assert.match(html,/Sudah dibayar/);assert.match(html,/QA-FEE/);assert.doesNotMatch(html,/Catat pembayaran fee|Batalkan draf/);
 });
 
+test('Payroll form lists only active teacher accounts',async()=>{
+ const d=data();d.members=[{id:'admin-one',name:'Admin Abdiajar',role:'admin',active:1},{id:'teacher-one',name:'Siti Aminah',role:'teacher',active:1},{id:'teacher-old',name:'Guru Arsip',role:'teacher',active:0},{id:'student-one',name:'Raka Pratama',role:'student',active:1}];
+ const page=portalFixture({data:d});await page.event('op-payroll-form');
+ const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/<select name="teacherId"[^>]*><option value="teacher-one" selected>Siti Aminah<\/option><\/select>/);
+ assert.doesNotMatch(html,/Admin Abdiajar|Guru Arsip|Raka Pratama/);
+});
+
 test('Course settings and class details show saved meeting package options instead of a fixed eight sessions',async()=>{
  const d=data();d.programs[0].package_sizes=[4,6,8,12];d.school.classes[0].package_sizes=null;
  const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/4 \/ 6 \/ 8 \/ 12 pertemuan atau Custom/);
