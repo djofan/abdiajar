@@ -37,6 +37,16 @@ test('Account access list filters admin, teacher and student roles',async()=>{
  }
 });
 
+test('Admin changes passwords directly from account access while activation remains optional for new accounts',()=>{
+ const data=exampleData();data.user={id:'admin',name:'Admin Abdiajar',role:'admin'};
+ data.members=[{id:'admin',name:'Admin Abdiajar',loginId:'admin',role:'admin',active:1,connected:1},{id:'teacher',name:'Ahmad Fauzi',loginId:'ahmad.fauzi',role:'teacher',active:1,connected:1},{id:'student',name:'Raka Pratama',loginId:'raka',role:'student',active:1,connected:0}];
+ const page=portalFixture({data,hash:'#akses'}),html=page.run('members()');
+ for(const id of ['admin','teacher','student'])assert.match(html,new RegExp(`data-action="admin-password-form" data-id="${id}"`));
+ assert.doesNotMatch(html,/Reset password|Buat tautan aktivasi|data-action=\"account-link\"/);
+ page.run("adminPasswordForm('teacher')");const dialog=page.nodes.get('#modal-root').innerHTML;
+ assert.match(dialog,/Ahmad Fauzi/);assert.match(dialog,/data-form="admin-password"/);assert.match(dialog,/Password baru/);assert.doesNotMatch(dialog,/Password admin Anda/);
+});
+
 test('Admin account list confirms deletion and never offers deleting the current account',async()=>{
  const data=exampleData();data.user={id:'admin',name:'Admin Abdiajar',role:'admin'};data.members=[{id:'admin',name:'Admin Abdiajar',loginId:'admin',role:'admin',active:1,connected:1},{id:'teacher',name:'Siti Aminah',loginId:'siti',role:'teacher',active:1,connected:1}];
  const requests=[],page=portalFixture({data,hash:'#akses',fetch:async(url,options)=>{requests.push({url,method:options?.method});return Response.json(options?.method==='DELETE'?{ok:true}:{...data,members:data.members.filter(m=>m.id!=='teacher')});}});
@@ -147,16 +157,9 @@ test('Missing or invalid WhatsApp numbers disable sending while keeping activati
  const page=portalFixture({data:exampleData()});for(const phone of ['',null,'abc','123']){page.context.whatsAppLink={phone,name:'Nadia',loginId:'nadia',activationUrl:'https://abdiajar.test/admin#aktifkan=example',expiresAt:Date.now()+86400000};assert.equal(page.run('activationWhatsAppUrl(whatsAppLink)'),null);page.run('activationLinkModal(whatsAppLink)');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/disabled>Kirim via WhatsApp/);assert.doesNotMatch(html,/href="https:\/\/wa.me/);assert.match(html,/Salin tautan/);}
 });
 
-test('Existing student list and profile expose WhatsApp activation to admin and create the link without visiting account access',async()=>{
- const data=exampleData();data.user.role='admin';data.students[0].student_email='member:nadia';data.selected={...data.students[0]};data.members=[{id:'nadia',accountKey:'member:nadia',name:'Nadia Rahma',loginId:'nadia.rahma',role:'student',active:1,connected:false,phone:'081234567890'}];const calls=[];
- const page=portalFixture({data,fetch:async(url)=>{calls.push(String(url));return Response.json({name:'Nadia Rahma',loginId:'nadia.rahma',phone:'081234567890',activationUrl:'https://abdiajar.test/admin#aktifkan=example-token',expiresAt:Date.now()+86400000,purpose:'activate'});}});
- assert.match(page.run('students()'),/Kirim aktivasi via WhatsApp/);page.run('studentModal(d.students[0].id)');assert.match(page.nodes.get('#modal-root').innerHTML,/data-action="student-whatsapp"/);
- await page.event('student-whatsapp',data.students[0].id);assert.equal(calls.length,1);assert.match(calls[0],/auth\/issue-link/);assert.match(page.nodes.get('#modal-root').innerHTML,/https:\/\/wa.me\/6281234567890/);
+test('Student list and profile use direct password management without activation links',()=>{
+ const data=exampleData();data.user.role='admin';data.students[0].student_email='member:nadia';data.members=[{id:'nadia',accountKey:'member:nadia',name:'Nadia Rahma',loginId:'nadia.rahma',role:'student',active:1,connected:true,phone:'081234567890'}];
+ const page=portalFixture({data}),list=page.run('students()');assert.doesNotMatch(list,/Kirim reset|Kirim aktivasi|student-whatsapp/);
+ page.run('studentModal(d.students[0].id)');assert.doesNotMatch(page.nodes.get('#modal-root').innerHTML,/student-whatsapp/);
  page.run("d.user.role='teacher'");assert.doesNotMatch(page.run('students()'),/student-whatsapp/);
-});
-
-test('Existing activated accounts require admin reauthentication and missing WhatsApp is collected inside student menu',async()=>{
- const data=exampleData();data.user.role='admin';data.students[0].student_email='member:nadia';data.members=[{id:'nadia',accountKey:'member:nadia',name:'Nadia Rahma',loginId:'nadia.rahma',role:'student',active:1,connected:true,phone:'081234567890'}];const page=portalFixture({data});
- assert.match(page.run('students()'),/Kirim reset via WhatsApp/);await page.event('student-whatsapp',data.students[0].id);assert.match(page.nodes.get('#modal-root').innerHTML,/Password admin Anda/);assert.match(page.nodes.get('#modal-root').innerHTML,/data-form="issue-link"/);
- page.run("d.members[0].phone=''");await page.event('student-whatsapp',data.students[0].id);assert.match(page.nodes.get('#modal-root').innerHTML,/Lengkapi WhatsApp siswa/);assert.match(page.nodes.get('#modal-root').innerHTML,/data-form="student-whatsapp-contact"/);
 });

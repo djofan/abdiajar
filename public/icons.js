@@ -1,4 +1,7 @@
 const paths = {
+ classroom:'<path d="M5 4.5h11a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2V4.5Z"/><path d="M8 4.5v15M11 9h4m-4 4h4m-4 4h3"/><path d="M18 7h2v4h-2"/>',
+ lessonNote:'<path d="M6 3.5h9l3 3V20H6a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M15 3.5v3h3M8 10h6m-6 3h8m-8 4 2-2 2 1 3-2"/>',
+ learningPath:'<path d="M4 19.5h16M6 16v-3m5 3V9m5 7V6"/><circle cx="6" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="4" r="1"/>',
  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2"/>',
  book:'<path d="M12 6c-3-2-6-2-9-2v15c3 0 6 0 9 2 3-2 6-2 9-2V4c-3 0-6 0-9 2Zm0 0v15M6 8l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1"/>',

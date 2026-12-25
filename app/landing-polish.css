@@ -1,0 +1,29 @@
+.lp-hero{background:#f4f7fc;padding-top:56px}
+.lp-hero-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:64px;min-height:500px}
+.lp-root h1{font-weight:700;letter-spacing:-3.4px}
+.lp-eyebrow{letter-spacing:1.1px;font-weight:650}
+.lp-learning-board{background:#fff;border:1px solid #dee6f3;border-radius:20px;padding:28px 30px;box-shadow:0 20px 55px #243b6810;max-width:530px;justify-self:end;width:100%}
+.lp-board-heading{display:flex;flex-direction:column;gap:4px;border-bottom:1px solid #e7ecf4;padding-bottom:20px;margin-bottom:4px}
+.lp-board-heading span{color:#667797;font-size:12px;font-weight:600}
+.lp-board-heading strong{color:#21375d;font:650 21px/1.4 'Plus Jakarta Sans',sans-serif;letter-spacing:-.5px}
+.lp-learning-steps{display:grid}
+.lp-learning-step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;align-items:center;padding:17px 0;border-bottom:1px solid #edf0f5}
+.lp-learning-step:last-child{border-bottom:0;padding-bottom:4px}
+.lp-step-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:11px;background:#eff3fc;color:#3158c5}
+.lp-learning-step>div{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:9px;align-items:baseline}
+.lp-step-index{font-size:11px;color:#8d9bb1;font-variant-numeric:tabular-nums}
+.lp-learning-step strong{font-size:14px;font-weight:650;color:#263d63}
+.lp-learning-step small{grid-column:2;color:#6d7b92;font-size:12px;line-height:1.55;margin-top:2px}
+.lp-brand-line{margin-top:32px;border-color:#dce4ef}
+.lp-pillars article,.lp-programs article,.lp-missions article,.lp-values article{border-color:#e4e9f1;border-radius:14px;box-shadow:0 2px 8px #243b6805}
+.lp-programs article:hover{box-shadow:0 8px 24px #243b6812}
+.lp-program-top>svg,.lp-programs article:nth-child(n) .lp-program-top>svg{background:#eff3fc;color:#3158c5;border-radius:10px}
+.lp-root h3{font-weight:650}
+.lp-tint{background:#f7f9fc}
+.lp-vision{background:#f0f4fb;border:1px solid #e2e8f2;border-radius:18px}
+.lp-letter,.lp-values article:nth-child(n) .lp-letter{background:#eff3fc;color:#3158c5;border-radius:14px}
+.lp-closing-card{border-radius:18px}
+.lp-button:hover{transform:none}
+@media(max-width:1000px){.lp-hero-grid{gap:32px}.lp-learning-board{padding:24px}.lp-learning-step{padding:14px 0}}
+@media(max-width:760px){.lp-hero{padding-top:40px}.lp-hero-grid{grid-template-columns:1fr;gap:36px}.lp-learning-board{max-width:none;justify-self:stretch}.lp-root h1{letter-spacing:-2.5px}.lp-brand-line{margin-top:30px}}
+@media(max-width:420px){.lp-learning-board{padding:20px}.lp-learning-step{grid-template-columns:40px minmax(0,1fr);gap:12px}.lp-step-icon{width:40px;height:40px}.lp-board-heading strong{font-size:19px}}

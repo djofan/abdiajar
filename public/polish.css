@@ -1,0 +1,17 @@
+:root{--bg:#f7f8fb;--line:#e5e9f0;--navy:#203556;--muted:#6e7b91}
+.sidebar{padding:28px 16px 18px}
+.sidebar .logo{margin:0 12px 26px;width:150px}
+.sidebar .workspace-label{font-size:11px;letter-spacing:.7px;color:#75839b;padding:0 14px;margin-bottom:10px}
+.sidebar .nav{gap:3px}
+.sidebar .nav a{min-height:40px;padding:9px 13px;gap:11px;border-radius:8px;font-size:13px;color:#66758d}
+.sidebar .nav a .icon{width:18px;height:18px;stroke-width:1.7}
+.sidebar .nav a.active{background:#edf2fc;color:#3158c5;font-weight:650}
+.sidebar .nav a.active:before{left:-16px;height:22px;width:3px}
+.sidebar .sidebar-bottom{padding-top:12px}
+.topbar{height:72px;padding:0 32px}
+.content{padding:30px 32px 28px;max-width:1500px}
+.page-heading h1,.page-intro h1{font-weight:650;letter-spacing:-.7px}
+.btn:hover{transform:none}
+.panel,.stat-card{border-color:var(--line)}
+.data-table th{letter-spacing:.1px}
+@media(max-width:800px){.sidebar{padding:26px 16px 18px}.topbar{height:68px;padding:0 18px}.content{padding:24px 18px}}

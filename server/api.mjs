@@ -1,4 +1,4 @@
-import {authenticate,authRoute} from './auth.mjs';
+import {authenticate,authRoute,hashPassword} from './auth.mjs';
 import {materials} from './catalog.mjs';
 import {QUESTION_BANK} from './questions.mjs';
 import {accountRoles,ApiError,fail,text,integer,email,phone,loginId,choice,validDate,minutes,wibTimestamp,safeUrl,scheduleInput,validateAnswers,grade,publicQuestions,today} from './domain.mjs';
@@ -109,8 +109,8 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
   if(method==='POST'){
    requireAdmin(m);const key=commandId(b);const existing=await one(db,'SELECT id,student_email FROM students WHERE id=?',[key]);if(existing){const member=b.createAccount?await one(db,"SELECT m.id,l.login_id FROM members m JOIN auth_login_ids l ON l.member_id=m.id WHERE m.email=? AND m.role='student'",[existing.student_email]):null;return {id:key,...(member?{memberId:member.id,loginId:member.login_id}:{})};}
    if(b.createAccount===true){
-    const name=text(b.name,'Nama siswa',100),grade=text(b.grade,'Jenjang',30),school=text(b.school||'','Sekolah',150,false),identifier=loginId(b.loginId),number=phone(b.phone),memberId='student-'+key,accountKey='member:'+memberId;
-    await db.batch([stmt(db,"INSERT INTO members(id,email,contact_email,phone,name,role,created_at) VALUES(?,?,NULL,?,?,'student',?)",[memberId,accountKey,number,name,stamp()]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?)',[memberId,identifier]),stmt(db,'INSERT INTO students(id,name,grade,school,student_email,created_at) VALUES(?,?,?,?,?,?)',[key,name,grade,school,accountKey,stamp()]),auditStatement(db,m,'student.create-with-account',key,'Profil dan akun siswa dibuat bersama: '+name)]);
+    const name=text(b.name,'Nama siswa',100),grade=text(b.grade,'Jenjang',30),school=text(b.school||'','Sekolah',150,false),identifier=loginId(b.loginId),number=phone(b.phone),memberId='student-'+key,accountKey='member:'+memberId,passwordHash=b.password?await hashPassword(b.password):null;
+    await db.batch([stmt(db,"INSERT INTO members(id,email,contact_email,phone,name,role,created_at) VALUES(?,?,NULL,?,?,'student',?)",[memberId,accountKey,number,name,stamp()]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?)',[memberId,identifier]),stmt(db,'INSERT INTO students(id,name,grade,school,student_email,created_at) VALUES(?,?,?,?,?,?)',[key,name,grade,school,accountKey,stamp()]),...(passwordHash?[stmt(db,'INSERT INTO auth_credentials(member_id,password_hash,version,updated_at) VALUES(?,?,1,?)',[memberId,passwordHash,Date.now()])]:[]),auditStatement(db,m,'student.create-with-account',key,'Profil dan akun siswa dibuat bersama: '+name)]);
     return {id:key,memberId,loginId:identifier};
    }
    const n=text(b.name,'Nama murid',100),g=text(b.grade,'Jenjang',30),school=text(b.school||'','Sekolah',150,false),se=await studentAccountKey(db,b.studentEmail);
@@ -135,8 +135,8 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
  if(resource==='members'){
   requireAdmin(m);
   if(method==='POST'){
-   const address=email(typeof b.email==='string'?b.email.trim():b.email),number=phone(b.phone),name=text(b.name,'Nama',100),role=choice(b.role,accountRoles,'Peran'),key=commandId(b),identifier=b.loginId===undefined&&address?await availableLoginId(db,address):loginId(b.loginId);
-   await db.batch([stmt(db,'INSERT INTO members(id,email,contact_email,phone,name,role,created_at) VALUES(?,?,?,?,?,?,?)',[key,address||'member:'+key,address,number,name,role,stamp()]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?)',[key,identifier]),...(role==='student'?[accountStudent(db,key,name,address||'member:'+key)]:[]),auditStatement(db,m,'member.create',key,`Akses ${role} ditambahkan: ${name}`)]);return {ok:true,id:key,loginId:identifier};
+   const address=email(typeof b.email==='string'?b.email.trim():b.email),number=phone(b.phone),name=text(b.name,'Nama',100),role=choice(b.role,accountRoles,'Peran'),key=commandId(b),identifier=b.loginId===undefined&&address?await availableLoginId(db,address):loginId(b.loginId),passwordHash=b.password?await hashPassword(b.password):null;
+   await db.batch([stmt(db,'INSERT INTO members(id,email,contact_email,phone,name,role,created_at) VALUES(?,?,?,?,?,?,?)',[key,address||'member:'+key,address,number,name,role,stamp()]),stmt(db,'INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?)',[key,identifier]),...(role==='student'?[accountStudent(db,key,name,address||'member:'+key)]:[]),...(passwordHash?[stmt(db,'INSERT INTO auth_credentials(member_id,password_hash,version,updated_at) VALUES(?,?,1,?)',[key,passwordHash,Date.now()])]:[]),auditStatement(db,m,'member.create',key,`Akses ${role} ditambahkan: ${name}`)]);return {ok:true,id:key,loginId:identifier};
   }
   if(method==='PATCH'){
    if(entity===m.id)fail(409,'Gunakan Profil untuk mengubah nama sendiri. ID, peran, dan akses admin yang sedang dipakai tidak dapat diubah.');

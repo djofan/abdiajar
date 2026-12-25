@@ -13,6 +13,8 @@ const integration={skip:!process.env.MYSQL_TEST_URL};
 
 test('MySQL uses verified TLS for hosting and only permits plaintext on local development',()=>{
  const config=mysqlConfig({MYSQL_URL:'mysql://account:p%40ss@db.example/abdiajar'});assert.equal(config.ssl.rejectUnauthorized,true);assert.equal(config.ssl.verifyIdentity,true);assert.equal(config.password,'p@ss');assert.equal(config.multipleStatements,false);
+ assert.equal(config.allowPublicKeyRetrieval,false);
+ const loopback=mysqlConfig({MYSQL_URL:'mysql://account@127.0.0.1/abdiajar',MYSQL_SSL_MODE:'disabled'});assert.equal(loopback.allowPublicKeyRetrieval,true);assert.equal(loopback.ssl,undefined);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@db.example/app',MYSQL_SSL_MODE:'disabled'}),/loopback/);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@localhost/app',MYSQL_SSL_MODE:'disabled',VERCEL:'1'}),/loopback/);
  assert.throws(()=>mysqlConfig({MYSQL_URL:'mysql://root@localhost/app',MYSQL_CONNECTION_LIMIT:'100'}),/between/);
@@ -23,6 +25,7 @@ test('MySQL conversion keeps literal text intact and preserves guarded audit sta
  assert.match(mysqlSQL("SELECT 'changes() key AS INTEGER' AS literal").sql,/'changes\(\) key AS INTEGER'/);
  assert.match(mysqlSQL('INSERT INTO audit_log(id) SELECT ? WHERE changes()>0').sql,/FROM DUAL WHERE ROW_COUNT\(\)>0/);
  assert.match(mysqlSQL('INSERT INTO auth_login_ids(member_id,login_id) VALUES(?,?) ON CONFLICT(member_id) DO NOTHING').sql,/ON DUPLICATE KEY UPDATE/);
+ assert.match(mysqlSQL('INSERT INTO auth_credentials(member_id,password_hash,version,updated_at) VALUES(?,?,1,?) ON CONFLICT(member_id) DO UPDATE SET password_hash=excluded.password_hash,version=auth_credentials.version+1,updated_at=excluded.updated_at').sql,/ON DUPLICATE KEY UPDATE password_hash=VALUES\(password_hash\),version=auth_credentials.version\+1/);
 });
 
 test('MySQL application guards select only rows matched by an update, preserving nested and literal placeholders',()=>{
@@ -39,6 +42,20 @@ test('Runtime isolates request bindings and trusts Vercel IP headers only in its
   assert.equal(r.headers.get('cf-connecting-ip'),'203.0.113.5');assert.equal(await r.text(),'{"loginId":"owner"}');
   assert.equal(runtimeRequest(new Request('https://app.example',{headers:{'cf-connecting-ip':'attacker'}})).headers.get('cf-connecting-ip'),null);
  }finally{if(before===undefined)delete process.env.VERCEL;else process.env.VERCEL=before;}
+});
+
+test('Self-hosted HTTPS proxy reconstructs the public request origin for CSRF validation',async()=>{
+ const previous=process.env.APP_ORIGIN;
+ process.env.APP_ORIGIN='https://abdiajar.com';
+ try{
+  const headers={host:'abdiajar.com','x-forwarded-proto':'https',origin:'https://abdiajar.com'};
+  const request=new Request('https://127.0.0.1:3001/api/auth/login',{method:'POST',headers,body:'{}'});
+  const publicRequest=runtimeRequest(request);
+  assert.equal(publicRequest.url,'https://abdiajar.com/api/auth/login');
+  assert.equal(await publicRequest.text(),'{}');
+  const invalid=runtimeRequest(new Request('https://127.0.0.1:3001/api/auth/login',{method:'POST',headers:{...headers,host:'evil.example'},body:'{}'}));
+  assert.equal(invalid.url,'https://127.0.0.1:3001/api/auth/login');
+ }finally{if(previous===undefined)delete process.env.APP_ORIGIN;else process.env.APP_ORIGIN=previous;}
 });
 
 test('MySQL migrations are repeatable and failed batches roll back both business and audit records',integration,async t=>{

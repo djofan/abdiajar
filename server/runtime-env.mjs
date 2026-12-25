@@ -7,6 +7,13 @@ let cached;
 export function runWithRuntimeEnvironment(env,callback){return context.run(env,callback);}
 
 export function runtimeRequest(request){
+ if(!process.env.VERCEL&&process.env.APP_ORIGIN){
+  const publicOrigin=new URL(process.env.APP_ORIGIN);
+  if(publicOrigin.protocol==='https:'&&request.headers.get('host')===publicOrigin.host&&request.headers.get('x-forwarded-proto')==='https'){
+   const internal=new URL(request.url);
+   return new Request(new URL(internal.pathname+internal.search,publicOrigin),request);
+  }
+ }
  if(!process.env.VERCEL||context.getStore())return request;
  const headers=new Headers(request.headers);
  // Vercel sets this header at its edge; never trust a caller's Cloudflare header.
