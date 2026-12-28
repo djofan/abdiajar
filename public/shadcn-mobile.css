@@ -1,5 +1,18 @@
 /* Mobile design tokens follow the shadcn/ui surface, border, control and focus conventions.
    The portal retains its existing event handlers and role-based markup. */
+.sidebar-profile{width:100%;border:0;background:transparent;text-align:left;color:var(--navy);cursor:pointer;border-radius:10px}
+.sidebar-profile:hover,.sidebar-profile:focus-visible{background:#f1f5fc}
+.sidebar-profile>.icon{width:17px;height:17px;color:#8b98ad}
+.profile-menu-anchor{position:relative;flex-shrink:0}
+.profile-menu{position:absolute;top:calc(100% + 10px);right:0;z-index:60;width:210px;padding:6px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 15px 35px #172b4d24}
+.profile-menu[hidden]{display:none}
+.profile-menu-heading{padding:10px 11px 11px;border-bottom:1px solid #e2e8f0;margin-bottom:4px}
+.profile-menu-heading strong,.profile-menu-heading small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-menu-heading strong{font-size:13px}.profile-menu-heading small{font-size:11px;color:#64748b;margin-top:3px}
+.profile-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:9px 10px;background:transparent;border:0;border-radius:8px;color:#273b5c;text-align:left;font-size:13px;font-weight:600}
+.profile-menu button:hover,.profile-menu button:focus-visible{background:#edf2fd;color:#3158c5}
+.profile-menu button .icon{width:17px;height:17px}
+.profile-panel{max-width:640px}
 @media(max-width:800px){
  :root{--ui-background:#f8fafc;--ui-foreground:#172b4d;--ui-card:#fff;--ui-muted:#64748b;--ui-border:#e2e8f0;--ui-primary:#3158c5;--ui-primary-hover:#2449b2;--ui-primary-soft:#edf2fd;--ui-radius:12px;--blue:var(--ui-primary);--blue-dark:var(--ui-primary-hover);--navy:var(--ui-foreground);--line:var(--ui-border);--bg:var(--ui-background);--muted:var(--ui-muted);--radius:var(--ui-radius);--mobile-nav-height:68px}
  html{scroll-padding-top:84px;scroll-padding-bottom:calc(var(--mobile-nav-height) + 18px)}
@@ -70,6 +83,8 @@
  .sidebar .nav a{min-height:44px;border-radius:9px;padding:10px 12px;font-size:14px}
  .sidebar .nav a.active{background:var(--ui-primary-soft);color:var(--ui-primary)}
  .sidebar .sidebar-foot{border-top:1px solid var(--ui-border);padding-top:14px}
+ .sidebar-profile{padding:12px 8px!important}
+ .profile-menu{top:calc(100% + 8px);right:0;min-width:190px}
  .table-wrap{border:0}
  .app-footer{color:#8090a5;font-size:11px;line-height:1.5}
  .auth-shell{background:#fff}
