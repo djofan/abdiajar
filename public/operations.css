@@ -180,3 +180,8 @@
 .ops-plan-toolbar{margin-bottom:18px}.ops-meeting-info p+p{margin-top:8px}
 
 .ops-inline-course{margin:-8px 0 22px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f8faff}.ops-inline-course summary{cursor:pointer;color:var(--blue);font-size:14px;font-weight:600}.ops-inline-course[open] summary{margin-bottom:16px}
+.ops-fee-field>.ops-fee-control{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:0;padding:0 13px;border:1px solid #cfd9e7;border-radius:9px;background:#fff;box-shadow:0 1px 2px #172b4d07}
+.ops-fee-control>span{flex:none;color:#64748b;font-size:14px;font-weight:600}
+.ops-fee-field .ops-fee-control input{flex:1;min-width:0;width:100%;height:44px;min-height:44px;padding:10px 0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:16px;color:var(--navy);outline:0}
+.ops-fee-field .ops-fee-control input:focus-visible{outline:0;border:0}
+.ops-fee-control:focus-within{border-color:var(--blue);outline:2px solid #9db4f2;outline-offset:1px}

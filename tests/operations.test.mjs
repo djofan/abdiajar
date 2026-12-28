@@ -257,8 +257,15 @@ test('Class details emphasize actual student meeting totals and keep configurati
 
 test('New classes can defer schedules and admin opens a meeting popup without attendance actions',async()=>{
  const d=data();d.school.classes[0].meeting_total=6;d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:[{id:'meeting',class_id:'group',class_name:'Grup A',date:'2099-01-01',time:'10:00',duration:60,participants:2,status:'scheduled'}]})});
- await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.match(html,/name="studentSearch"/);assert.match(html,/name="selectAllStudents"/);assert.doesNotMatch(html,/name="capacity"|Kapasitas grup/);assert.match(html,/name="scheduleNow"/);assert.match(html,/data-plan-schedule disabled hidden/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas/);
+ await page.event('op-class-form');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Siswa peserta kelas/);assert.match(html,/name="studentSearch"/);assert.match(html,/name="selectAllStudents"/);assert.doesNotMatch(html,/name="capacity"|Kapasitas grup/);assert.match(html,/name="scheduleNow"/);assert.match(html,/data-plan-schedule disabled hidden/);assert.equal((html.match(/class="ops-plan-row"/g)||[]).length,8);assert.match(html,/Buat kelas/);assert.match(html,/class="ops-fee-control"><span aria-hidden="true">Rp<\/span>/);
  await page.event('op-class-schedule','group');html=page.nodes.get('#modal-root').innerHTML;assert.equal((html.match(/data-action="op-plan-form"/g)||[]).length,5);assert.match(html,/Waktu belum ditentukan/);assert.match(html,/Edit jadwal/);assert.doesNotMatch(html,/Buka absensi|Buka absensi & laporan|data-action="op-meeting"/);
+});
+
+test('Class fee replaces the initial zero and formats thousands',async()=>{
+ const d=data();d.members=[{id:'tutor',name:'Ahmad Fauzi',role:'teacher',active:1}];const page=portalFixture({data:d});
+ await page.event('op-class-form','group');const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/name="feeRate"[^>]*value="60\.000"/);
+ assert.equal(page.run(`(()=>{const input={name:'feeRate',value:'0',closest:()=>({}),select(){}};ops.handleFocusIn({target:input});if(input.value!=='')throw new Error('Initial zero was not cleared');input.value='0100000';ops.handleInput({target:input});ops.handleFocusOut({target:input});return input.value})()`),'100.000');
 });
 
 test('Admin class popup orders scheduled meetings by proximity to the current time',async()=>{
