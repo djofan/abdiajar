@@ -14,6 +14,13 @@ const one=(db,sql,args=[])=>stmt(db,sql,args).first();
 const all=async(db,sql,args=[]) => (await stmt(db,sql,args).all()).results;
 const run=(db,sql,args=[])=>stmt(db,sql,args).run();
 const changed=r=>(r.meta?.changes||0)>0;
+function profileAvatar(value){
+ if(value==='')return null;
+ if(typeof value!=='string'||value.length>220000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))fail(400,'Foto profil harus berupa gambar JPG berukuran kecil.');
+ const bytes=Buffer.from(value.slice('data:image/jpeg;base64,'.length),'base64');
+ if(bytes.length<100||bytes.length>160000||bytes[0]!==0xff||bytes[1]!==0xd8||bytes[2]!==0xff||bytes.at(-2)!==0xff||bytes.at(-1)!==0xd9)fail(400,'Foto profil tidak valid atau terlalu besar.');
+ return value;
+}
 const revision=b=>integer(b.revision,'Versi data',0,2147483647);
 function requireAdmin(m){if(m.role!=='admin')fail(403,'Hanya admin yang dapat melakukan tindakan ini.','forbidden');}
 function requireStaff(m){if(!['admin','teacher'].includes(m.role))fail(403,'Tindakan ini hanya tersedia untuk pengajar dan admin.','forbidden');}
@@ -73,7 +80,7 @@ async function bootstrap(db,m,url,env){
  const tryouts=await tryoutCatalog(db,m,studentId);const ids=invoices.map(i=>i.id);const orders=ids.length?await all(db,`SELECT * FROM payment_orders WHERE invoice_id IN (${ids.map(()=>'?').join(',')}) ORDER BY created_at DESC`,ids):[];
  const summary=studentId?await one(db,`SELECT count(*) AS done FROM sessions s JOIN enrollments e ON e.id=s.enrollment_id LEFT JOIN class_meetings cm ON cm.id=s.class_meeting_id WHERE e.student_id=?${sessionScope} AND s.status='done'`,sessionArgs):{done:0};
  const finance=studentId?await one(db,`SELECT coalesce(sum(CASE WHEN i.status IN ('unpaid','pending') THEN i.amount ELSE 0 END),0) AS outstanding,coalesce(sum(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END),0) AS paid,sum(CASE WHEN i.status='pending' THEN 1 ELSE 0 END) AS pending,count(CASE WHEN i.status='paid' THEN 1 END) AS paid_count FROM invoices i JOIN enrollments e ON e.id=i.enrollment_id WHERE e.student_id=?${teacherScope}`,args):{outstanding:0,paid:0,pending:0,paid_count:0};
- return {user:{id:m.id,loginId:m.login_id,name:m.name,email:m.contact_email,phone:m.phone,role:m.role},students,selected,enrollments,sessions,requests,invoices:invoices.map(i=>({...i,order:orders.find(o=>o.invoice_id===i.id)||null})),results:withQuestionCounts(results),tryouts,members,readMaterials:reads.map(r=>r.material_id),settings:settings||{id:'org',name:'Abdiajar',payment_instructions:'',support_url:'https://abdiajar.framer.ai/',revision:0},audit:logs,activeExam:active?attemptView(active):null,programs:catalog,school,materials,summary,finance,payments:{enabled:false,automatic:false,production:false,mode:'manual'},serverNow:Date.now()};
+ return {user:{id:m.id,loginId:m.login_id,name:m.name,email:m.contact_email,phone:m.phone,avatar:m.avatar_data||null,role:m.role},students,selected,enrollments,sessions,requests,invoices:invoices.map(i=>({...i,order:orders.find(o=>o.invoice_id===i.id)||null})),results:withQuestionCounts(results),tryouts,members,readMaterials:reads.map(r=>r.material_id),settings:settings||{id:'org',name:'Abdiajar',payment_instructions:'',support_url:'https://abdiajar.framer.ai/',revision:0},audit:logs,activeExam:active?attemptView(active):null,programs:catalog,school,materials,summary,finance,payments:{enabled:false,automatic:false,production:false,mode:'manual'},serverNow:Date.now()};
 }
 export async function handleApi(request,env){try{
  const url=new URL(request.url),parts=url.pathname.replace(/^\/api\/?/,'').split('/').filter(Boolean);const method=request.method,notification=method==='POST'&&parts.join('/')==='payments/midtrans/notification';
@@ -100,7 +107,11 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
   if(method==='PATCH'&&entity){const t=await one(db,'SELECT * FROM teacher_tryouts WHERE id=? AND teacher_id=?',[entity,m.id]);if(!t)fail(404,'Tryout tidak ditemukan.');const active=b.active===true?1:b.active===false?0:null;if(active===null)fail(400,'Status tryout tidak valid.');await run(db,'UPDATE teacher_tryouts SET active=? WHERE id=? AND teacher_id=?',[active,t.id,m.id]);await audit(db,m,active?'tryout.publish':'tryout.pause',t.id,active?'Tryout diterbitkan.':'Tryout dijeda.');return {ok:true};}
  }
  if(resource==='enrollments'&&method==='POST'&&sub==='renew')return renewPackage(db,m,entity,b);
- if(resource==='profile'&&method==='PATCH'){const name=b.name===undefined?m.name:text(b.name,'Nama',100);if(b.phone!==undefined&&m.role==='admin')fail(403,'Nomor WhatsApp profil tersedia untuk pengajar dan siswa.');const number=b.phone===undefined?m.phone:phone(b.phone);await run(db,'UPDATE members SET name=?,phone=? WHERE id=?',[name,number,m.id]);return {ok:true};}
+ if(resource==='profile'&&method==='PATCH'){
+  const name=b.name===undefined?m.name:text(b.name,'Nama',100),number=b.phone===undefined?m.phone:phone(b.phone),address=b.email===undefined?m.contact_email:email(typeof b.email==='string'?b.email.trim():b.email),avatar=b.avatar===undefined?m.avatar_data:profileAvatar(b.avatar);
+  await run(db,'UPDATE members SET name=?,phone=?,contact_email=?,avatar_data=? WHERE id=?',[name,number,address,avatar,m.id]);
+  return {ok:true};
+ }
  if(resource==='students'){
   if(method==='PATCH'&&sub==='contact'){
    requireAdmin(m);const s=await studentAccess(db,m,entity),account=await one(db,"SELECT id FROM members WHERE email=? AND role='student' AND active=1",[s.student_email]);if(!account)fail(409,'Tautkan akun siswa yang aktif terlebih dahulu.');const number=phone(b.phone);if(!number)fail(400,'Isi nomor WhatsApp siswa.');

@@ -13,6 +13,18 @@
 .profile-menu button:hover,.profile-menu button:focus-visible{background:#edf2fd;color:#3158c5}
 .profile-menu button .icon{width:17px;height:17px}
 .profile-panel{max-width:640px}
+.avatar{overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-photo-field{margin-bottom:24px}
+.profile-photo-field>span:first-child{display:block;margin-bottom:10px;color:#344767;font-size:13px;font-weight:600}
+.profile-photo-row{display:flex;align-items:center;gap:16px}
+.profile-photo-preview .avatar{width:72px;height:72px;font-size:24px;border-radius:50%;border:1px solid #dce5f3}
+.profile-photo-row>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.profile-photo-input{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.profile-photo-row small{display:block;flex-basis:100%;color:#73829c;font-size:12px;line-height:1.4}
+.profile-photo-button{cursor:pointer;min-height:38px!important;padding:8px 12px!important}
+.profile-password{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;padding-top:20px;border-top:1px solid #e2e8f0}
+.profile-password strong{font-size:14px}.profile-password p{font-size:12px;color:#73829c;line-height:1.5;margin-top:4px}
 @media(max-width:800px){
  :root{--ui-background:#f8fafc;--ui-foreground:#172b4d;--ui-card:#fff;--ui-muted:#64748b;--ui-border:#e2e8f0;--ui-primary:#3158c5;--ui-primary-hover:#2449b2;--ui-primary-soft:#edf2fd;--ui-radius:12px;--blue:var(--ui-primary);--blue-dark:var(--ui-primary-hover);--navy:var(--ui-foreground);--line:var(--ui-border);--bg:var(--ui-background);--muted:var(--ui-muted);--radius:var(--ui-radius);--mobile-nav-height:68px}
  html{scroll-padding-top:84px;scroll-padding-bottom:calc(var(--mobile-nav-height) + 18px)}
@@ -85,6 +97,7 @@
  .sidebar .sidebar-foot{border-top:1px solid var(--ui-border);padding-top:14px}
  .sidebar-profile{padding:12px 8px!important}
  .profile-menu{top:calc(100% + 8px);right:0;min-width:190px}
+ .profile-password{align-items:flex-start;flex-direction:column}
  .table-wrap{border:0}
  .app-footer{color:#8090a5;font-size:11px;line-height:1.5}
  .auth-shell{background:#fff}
