@@ -321,7 +321,8 @@ test('Admin navigation uses concise names and hides the courses tab while teache
  assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan Absensi','Fee Pengajar','Pembayaran Siswa','Akses Akun']);
  let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
  await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
- page.run("d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi');assert.equal(teacher.find(x=>x[0]==='kursus')[1],'Kelas');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');assert.equal(teacher.some(x=>['laporan','jadwal','absensi'].includes(x[0])),false);
+ page.run("d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id");const teacher=page.run('navItems()');assert.deepEqual(Array.from(teacher.slice(0,4),x=>x[1]),['Beranda','Kelas','Absensi','Fee Saya']);assert.equal(teacher.some(x=>['murid','laporan','jadwal','absensi'].includes(x[0])),false);
+ const mobile=page.run('mobileNavigation()');assert.ok(mobile.indexOf('Kelas')<mobile.indexOf('Absensi'));assert.ok(mobile.indexOf('Absensi')<mobile.indexOf('Fee Saya'));assert.doesNotMatch(mobile,/Siswa Saya/);
  html=page.run('ops.coursesPage()');assert.match(html,/class="page-title"|>Kelas</);assert.doesNotMatch(html,/Kursus &amp; kelas|data-action="op-catalog-view"|>Kursus<\/button>/);assert.match(html,/Lihat kelas/);
 });
 

@@ -99,7 +99,7 @@ function attendanceCSV(){
 }
 function navItems(){
  if(isAdmin())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Laporan Absensi','lessonNote'],['fee','Fee Pengajar','wallet'],['pembayaran','Pembayaran Siswa','wallet'],['akses','Akses Akun','lock']];
- if(isStaff())return [['ringkasan','Beranda','grid'],['pertemuan','Absensi','calendar'],['kursus','Kelas','classroom'],['fee','Fee Saya','wallet'],['murid','Siswa Saya','users'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','learningPath'],['profil','Profil Saya','users']];
+ if(isStaff())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Absensi','calendar'],['fee','Fee Saya','wallet'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','learningPath'],['profil','Profil Saya','users']];
  return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['kelas','Paket Saya','classroom'],['laporan','Laporan Belajar','lessonNote'],['tryout','Tryout','exam'],['absensi','Riwayat Absensi','users'],['perkembangan','Perkembangan','learningPath'],['materi','Materi Belajar','folder'],['profil','Profil Saya','users']];
 }
 function sidebarLinks(nav,current,pending){
@@ -115,7 +115,7 @@ function studentPicker(){
 }
 function pageLabel(){return navItems().find(n=>n[0]===path())?.[1]||({'jadwal-kelas':'Pertemuan kelas',absensi:'Absensi per siswa',jadwal:'Jadwal siswa',kelas:'Paket siswa',hasil:'Hasil Latihan'})[path()]||'Ruang Belajar';}
 function mobileNavigation(){
- const items=isAdmin()?[['ringkasan','Beranda','grid'],['pertemuan','Laporan Absensi','users'],['fee','Fee Pengajar','wallet'],['pembayaran','Pembayaran Siswa','wallet']]:isStaff()?[['ringkasan','Beranda','grid'],['pertemuan','Absensi','users'],['murid','Siswa Saya','users'],['fee','Fee Saya','wallet']]:[['ringkasan','Beranda','grid'],['jadwal','Jadwal','calendar'],['tryout','Tryout','exam'],['profil','Profil','users']];
+ const items=isAdmin()?[['ringkasan','Beranda','grid'],['pertemuan','Laporan Absensi','users'],['fee','Fee Pengajar','wallet'],['pembayaran','Pembayaran Siswa','wallet']]:isStaff()?[['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Absensi','users'],['fee','Fee Saya','wallet']]:[['ringkasan','Beranda','grid'],['jadwal','Jadwal','calendar'],['tryout','Tryout','exam'],['profil','Profil','users']];
  const current=path()==='hasil'?'tryout':path();
  return `<nav class="mobile-bottom-nav ${isAdmin()?'admin-bottom-nav':''}" aria-label="Navigasi cepat">${items.map(([id,label,image])=>`<a href="#${id}" class="${current===id?'active':''}" ${current===id?'aria-current="page"':''}>${icon(image)}<span>${label}</span></a>`).join('')}${isAdmin()?'':`<button type="button" class="bottom-menu ${items.some(([id])=>id===current)?'':'active'}" data-action="menu" aria-label="Buka semua menu" aria-controls="sidebar-navigation" aria-expanded="false">${icon('menu')}<span>Menu</span></button>`}</nav>`;
 }
