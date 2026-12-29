@@ -172,3 +172,25 @@ test('Student list and profile use direct password management without activation
  page.run('studentModal(d.students[0].id)');assert.doesNotMatch(page.nodes.get('#modal-root').innerHTML,/student-whatsapp/);
  page.run("d.user.role='teacher'");assert.doesNotMatch(page.run('students()'),/student-whatsapp/);
 });
+
+test('Teacher tryout editor uses question cards with passages, images and answer types',()=>{
+ const data=exampleData();data.user.role='teacher';data.school={classes:[{id:'class-1',name:'IPA SD',status:'active'}]};
+ const page=portalFixture({data});page.run('tryoutForm()');
+ assert.equal(page.location.hash,'#tryout-buat');
+ let html=page.run('tryoutEditorPage()');assert.match(html,/Pengaturan tryout/);assert.match(html,/Teks bacaan, paragraf, surat, atau puisi/);assert.match(html,/Gambar soal/);assert.match(html,/Pilihan ganda kompleks/);assert.match(html,/Tambah soal/);assert.doesNotMatch(html,/Tulis tiap soal dalam 6/);
+ page.run("tryoutDraft.questions[0]={type:'multi',topic:'Teks',passage:'Paragraf pertama.\\n\\nParagraf kedua.',image:'data:image/png;base64,YQ==',q:'Pilih dua jawaban.',o:['A','B','C'],a:[0,2],x:'Pembahasan'}");
+ html=page.run('tryoutEditorPage()');assert.match(html,/type="checkbox"/);assert.match(html,/Pratinjau gambar soal/);assert.match(html,/Paragraf kedua/);
+ page.run("tryoutDraft.questions[0].type='matrix';tryoutDraft.questions[0].o=['Pernyataan satu','Pernyataan dua'];tryoutDraft.questions[0].a=[0,1]");
+ html=page.run('tryoutEditorPage()');assert.match(html,/name="q0-truth-0"/);assert.match(html,/name="q0-truth-1"/);
+});
+
+test('Student tryout displays a supporting passage, image and Benar/Salah table',()=>{
+ const page=portalFixture({data:exampleData()});page.run("exam={type:'tryout:kelas',student_id:'student-raka',questions:[{type:'matrix',topic:'Membaca',passage:'Paragraf satu.\\n\\nParagraf dua.',image:'data:image/png;base64,YQ==',q:'Tentukan Benar atau Salah.',o:['Pernyataan satu','Pernyataan dua'],multi:false}],answers:{0:[0,null]},flags:[],current:0,deadline:Date.now()+600000};d.tryouts=[{id:'kelas',title:'Latihan kelas'}]");
+ const html=page.run('examView()');assert.match(html,/question-passage/);assert.match(html,/Paragraf dua/);assert.match(html,/question-image/);assert.match(html,/exam-matrix-row/);assert.match(html,/data-id="0:0"/);assert.match(html,/data-id="1:1"/);
+});
+
+test('Tryout results explain each Benar/Salah statement after partial credit',()=>{
+ const result={id:'result-matrix',student_id:'student-raka',type:'tryout:kelas',status:'submitted',score:50,correct:0,submitted:Date.now(),answers:{0:[0,null]},questions:[{type:'matrix',topic:'Informasi',passage:'Baca pengumuman.',image:'',q:'Tentukan Benar atau Salah.',o:['Pernyataan satu','Pernyataan dua'],a:[0,1],x:'Periksa kedua pernyataan.'}]};
+ const page=portalFixture({data:exampleData(),result});page.run("d.tryouts=[{id:'kelas',title:'Latihan kelas'}]");
+ const html=page.run('resultView()');assert.match(html,/Sebagian benar/);assert.match(html,/Pernyataan dua/);assert.match(html,/Kunci: Salah/);
+});

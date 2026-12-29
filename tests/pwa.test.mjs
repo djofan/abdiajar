@@ -65,7 +65,7 @@ test('Public assets prefer fresh content, fall back offline, and never store a f
 
 test('Activating a worker cleans only obsolete Abdiajar caches and claims existing clients',async()=>{
  const f=workerFixture();await f.caches.open('abdiajar-public-old');await f.caches.open('another-app');await f.lifecycle('install');await f.lifecycle('activate');
- assert.deepEqual(f.calls.deleted,['abdiajar-public-old']);assert.equal(f.stores.has('another-app'),true);assert.equal(f.stores.has('abdiajar-public-v2'),true);assert.equal(f.calls.claimed,1);
+ assert.deepEqual(f.calls.deleted,['abdiajar-public-old']);assert.equal(f.stores.has('another-app'),true);assert.equal(f.stores.has('abdiajar-public-v3'),true);assert.equal(f.calls.claimed,1);
  await f.lifecycle('message',{data:{type:'APPLY_UPDATE'},source:{url:'https://other.test/'}});assert.equal(f.calls.activated,0);
  await f.lifecycle('message',{data:{type:'APPLY_UPDATE'},source:{url:origin+'/'}});assert.equal(f.calls.activated,1);
 });

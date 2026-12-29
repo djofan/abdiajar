@@ -1,9 +1,9 @@
 /* Only public assets belong in this cache. Account data always uses the server. */
 const CACHE_PREFIX = 'abdiajar-public-';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 const OFFLINE_URL = '/offline.html';
 const PUBLIC_ASSETS = new Set([
-  OFFLINE_URL, '/styles.css', '/mobile.css', '/operations.css', '/favicon.svg',
+  OFFLINE_URL, '/styles.css', '/mobile.css', '/operations.css', '/polish.css', '/shadcn-mobile.css', '/tryout.css', '/favicon.svg',
   '/logo-original.png', '/learning.svg', '/manifest.webmanifest',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png',
   '/icons/apple-touch-icon.png',

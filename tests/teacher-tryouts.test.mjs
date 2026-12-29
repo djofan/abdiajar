@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,identity} from './api-fixture.mjs';
+import {grade,validateAnswers} from '../server/domain.mjs';
 
 const questions='Berapa 2 + 3?\n4\n5\n6\n7\nB\nJumlah dua dan tiga adalah lima.';
+
+test('Pernyataan Benar/Salah memberi nilai sebagian tanpa menganggapnya benar penuh',()=>{
+ const items=[{type:'matrix',o:['Pernyataan satu','Pernyataan dua'],a:[0,1]}];
+ const answers=validateAnswers('tryout:kelas',{0:[0,null]},[],0,items).answers;
+ assert.equal(grade('tryout:kelas',answers,items).score,50);
+ assert.equal(grade('tryout:kelas',answers,items).correct,0);
+});
 
 test('Pengajar menerbitkan tryout hanya untuk kelasnya dan siswa kelas tersebut mengerjakan',async t=>{
  const f=await fixture();t.after(()=>f.DB.close());
@@ -32,4 +40,25 @@ test('Pengajar menerbitkan tryout hanya untuk kelasnya dan siswa kelas tersebut 
  assert.equal((await f.request('teacher','tryouts/'+id,'PATCH',{active:false})).status,200);
  assert.equal((await f.request('student','bootstrap')).data.tryouts.length,0);
  assert.equal((await f.request('student','results/'+attempt.id)).status,200);
+});
+
+test('Tryout mendukung bacaan, gambar, benar salah, dan beberapa kunci jawaban',async t=>{
+ const f=await fixture();t.after(()=>f.DB.close());
+ const own=await f.createLegacyClass({courseId:'math',teacherId:f.teacher,name:'Matematika Raka'});
+ f.DB.db.prepare('UPDATE enrollments SET class_id=? WHERE id=?').run(own,f.enrollment);
+ const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==';
+ const items=[
+  {type:'single',topic:'Membaca informasi',passage:'PENGUMUMAN\n\nKegiatan dimulai pukul 08.00.\nPeserta hadir lebih awal.',image,q:'Kapan kegiatan dimulai?',o:['07.00','08.00','09.00'],a:[1],x:'Tertulis pada pengumuman.'},
+  {type:'boolean',topic:'Bangun datar',passage:'',image:'',q:'Persegi memiliki empat sisi sama panjang.',o:['Benar','Salah'],a:[0],x:''},
+  {type:'multi',topic:'Pecahan',passage:'',image:'',q:'Pilih pecahan senilai setengah.',o:['1/2','2/4','1/3'],a:[0,1],x:'Dua per empat sama dengan satu per dua.'},
+  {type:'matrix',topic:'Data',passage:'',image:'',q:'Tentukan Benar atau Salah.',o:['Dua lebih besar dari satu.','Satu lebih besar dari dua.'],a:[0,1],x:'Bandingkan kedua bilangan.'}
+ ];
+ const created=await f.request('teacher','tryouts','POST',{classId:own,title:'Latihan campuran',duration:25,questions:items});assert.equal(created.status,200,JSON.stringify(created.data));
+ const started=await f.request('student','attempts','POST',{studentId:f.student,type:'tryout:'+created.data.id});assert.equal(started.status,200);
+ const attempt=started.data.attempt;assert.equal(attempt.questions.length,4);assert.equal(attempt.questions[0].passage,items[0].passage);assert.equal(attempt.questions[0].image,image);assert.equal('a' in attempt.questions[2],false);assert.equal(attempt.questions[2].multi,true);assert.equal(attempt.questions[3].type,'matrix');
+ assert.equal((await f.request('student','attempts/'+attempt.id,'PATCH',{answers:{0:[1],1:[0],2:[0,1],3:[0,1]},flags:[],current:3,revision:0})).status,200);
+ const result=await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:1});assert.equal(result.data.attempt.score,100);
+ assert.equal((await f.request('teacher','tryouts','POST',{classId:own,title:'Gambar berbahaya',duration:25,questions:[{...items[0],image:'data:image/svg+xml;base64,PHN2Zz4='}]})).status,400);
+ assert.equal((await f.request('teacher','tryouts','POST',{classId:own,title:'Tanpa kunci',duration:25,questions:[{...items[2],a:[]}]})).status,400);
+ assert.equal((await f.request('teacher','tryouts','POST',{classId:own,title:'Kunci tabel belum lengkap',duration:25,questions:[{...items[3],a:[0]}]})).status,400);
 });

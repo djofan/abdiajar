@@ -66,7 +66,7 @@ test('Manual tuition payment is recorded by admin at the authoritative amount, o
  const f=await fixture();t.after(()=>f.DB.close());const id=await f.create('invoices',{enrollmentId:f.enrollment,title:'Les Mei',quantity:4,rate:1,amount:1,due:future,period:'Mei'});
  assert.equal(f.DB.db.prepare('SELECT amount FROM invoices WHERE id=?').get(id).amount,300000);
  assert.equal((await f.request('admin','invoices','POST',{enrollmentId:f.enrollment,title:'Overbill',quantity:5,due:future,period:'Mei'})).status,409);
- const body={action:'record-payment',method:'Transfer bank',reference:'MANUAL-001',paidOn:'2026-12-01',revision:0,amount:1};
+ const body={action:'record-payment',method:'Transfer bank',reference:'MANUAL-001',paidOn:'2026-12-01',revision:0};
  for(const role of ['student','teacher'])assert.equal((await f.request(role,'invoices/'+id,'PATCH',body)).status,403);
  assert.equal((await f.request('student','invoices/'+id,'PATCH',{action:'confirm',method:'Tunai',reference:'self',revision:0})).status,403);
  assert.equal((await f.request('admin','invoices/'+id,'PATCH',body)).status,200);
