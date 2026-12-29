@@ -141,7 +141,7 @@ test('Student and teacher tuition screens provide no self-confirmation or online
 
 test('Operational navigation and compensation pages are staff-only in the interface',()=>{
  const d=data(),page=portalFixture({data:d});let items=page.run('navItems().map(item=>item[0])');assert.ok(items.includes('kursus'));assert.ok(items.includes('pertemuan'));assert.ok(items.includes('fee'));
- page.run("d.user.role='student'");items=page.run('navItems().map(item=>item[0])');assert.equal(items.includes('fee'),false);assert.equal(items.includes('kursus'),false);
+ page.run("d.user.role='student'");items=page.run('navItems().map(item=>item[0])');assert.deepEqual(Array.from(items),['ringkasan','jadwal','laporan','tryout','perkembangan','profil']);
 });
 
 

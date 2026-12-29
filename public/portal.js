@@ -100,7 +100,7 @@ function attendanceCSV(){
 function navItems(){
  if(isAdmin())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Laporan Absensi','lessonNote'],['fee','Fee Pengajar','wallet'],['pembayaran','Pembayaran Siswa','wallet'],['akses','Akses Akun','lock']];
  if(isStaff())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Absensi','calendar'],['fee','Fee Saya','wallet'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','learningPath'],['profil','Profil Saya','users']];
- return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['kelas','Paket Saya','classroom'],['laporan','Laporan Belajar','lessonNote'],['tryout','Tryout','exam'],['absensi','Riwayat Absensi','users'],['perkembangan','Perkembangan','learningPath'],['materi','Materi Belajar','folder'],['profil','Profil Saya','users']];
+ return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['laporan','Laporan Belajar','lessonNote'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','learningPath'],['profil','Profil Saya','users']];
 }
 function sidebarLinks(nav,current,pending){
  const link=([id,label,image])=>`<a href="#${id}" class="${id===current?'active':''}" ${id===current?'aria-current="page"':''}>${icon(image)}${label}${id==='pembayaran'&&pending?`<span class="nav-badge">${pending}</span>`:''}</a>`;
