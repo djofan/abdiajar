@@ -1,0 +1,1 @@
+CREATE TABLE notification_reads (member_id text NOT NULL REFERENCES members(id) ON DELETE CASCADE,audit_id text NOT NULL REFERENCES audit_log(id) ON DELETE CASCADE,read_at text NOT NULL,PRIMARY KEY(member_id,audit_id));

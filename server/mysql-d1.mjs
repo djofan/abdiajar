@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {createPool} from 'mysql2/promise';
 import {beforeMysqlWrite,afterMysqlWrite,validateMysqlState} from './mysql-guards.mjs';
 
-const primaryKeys={auth_credentials:'member_id',auth_login_ids:'member_id',auth_rate_limits:'key',material_reads:'user_id'};
+const primaryKeys={auth_credentials:'member_id',auth_login_ids:'member_id',auth_rate_limits:'key',material_reads:'user_id',notification_reads:'member_id'};
 const internalColumns=new Set(['active_user_id','open_invoice_id','pending_session_id','active_student_email','active_attendance_id','active_class_id']);
 const outsideStrings=(sql,convert)=>sql.split(/('(?:''|\\.|[^'\\])*'|`[^`]*`)/g).map((part,index)=>index%2?part:convert(part)).join('');
 
