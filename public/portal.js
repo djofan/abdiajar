@@ -115,9 +115,9 @@ function studentPicker(){
 }
 function pageLabel(){return navItems().find(n=>n[0]===path())?.[1]||({'jadwal-kelas':'Pertemuan kelas',absensi:'Absensi per siswa',jadwal:'Jadwal siswa',kelas:'Paket siswa',hasil:'Hasil Latihan'})[path()]||'Ruang Belajar';}
 function mobileNavigation(){
- const items=isAdmin()?[['ringkasan','Beranda','grid'],['pertemuan','Laporan','users'],['fee','Fee','wallet'],['kursus','Kelas','book']]:isStaff()?[['ringkasan','Beranda','grid'],['pertemuan','Absensi','users'],['murid','Siswa Saya','users'],['fee','Fee Saya','wallet']]:[['ringkasan','Beranda','grid'],['jadwal','Jadwal','calendar'],['tryout','Tryout','exam'],['profil','Profil','users']];
+ const items=isAdmin()?[['ringkasan','Beranda','grid'],['pertemuan','Laporan','users'],['fee','Fee','wallet'],['pembayaran','Pembayaran Siswa','wallet']]:isStaff()?[['ringkasan','Beranda','grid'],['pertemuan','Absensi','users'],['murid','Siswa Saya','users'],['fee','Fee Saya','wallet']]:[['ringkasan','Beranda','grid'],['jadwal','Jadwal','calendar'],['tryout','Tryout','exam'],['profil','Profil','users']];
  const current=path()==='hasil'?'tryout':path();
- return `<nav class="mobile-bottom-nav" aria-label="Navigasi cepat">${items.map(([id,label,image])=>`<a href="#${id}" class="${current===id?'active':''}" ${current===id?'aria-current="page"':''}>${icon(image)}<span>${label}</span></a>`).join('')}<button type="button" class="bottom-menu ${items.some(([id])=>id===current)?'':'active'}" data-action="menu" aria-label="Buka semua menu" aria-controls="sidebar-navigation" aria-expanded="false">${icon('menu')}<span>Menu</span></button></nav>`;
+ return `<nav class="mobile-bottom-nav ${isAdmin()?'admin-bottom-nav':''}" aria-label="Navigasi cepat">${items.map(([id,label,image])=>`<a href="#${id}" class="${current===id?'active':''}" ${current===id?'aria-current="page"':''}>${icon(image)}<span>${label}</span></a>`).join('')}${isAdmin()?'':`<button type="button" class="bottom-menu ${items.some(([id])=>id===current)?'':'active'}" data-action="menu" aria-label="Buka semua menu" aria-controls="sidebar-navigation" aria-expanded="false">${icon('menu')}<span>Menu</span></button>`}</nav>`;
 }
 function prepareMobileTables(){
  for(const table of $$('.data-table')){

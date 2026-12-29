@@ -131,7 +131,10 @@ test('Mobile navigation follows role permissions and highlights the selected pag
  assert.match(html,/aria-label="Navigasi cepat"/);assert.match(html,/href="#jadwal"/);assert.match(html,/href="#tryout"/);assert.doesNotMatch(html,/href="#akses"|href="#pengaturan"|href="#murid"/);
  assert.match(html,/href="#profil" class="active" aria-current="page"/);
  page.run("d.user.role='teacher'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#murid"/);assert.match(html,/href="#fee"/);assert.doesNotMatch(html,/href="#laporan"/);
- page.run("d.user.role='admin'");html=page.run('mobileNavigation()');assert.match(html,/href="#pertemuan"/);assert.match(html,/href="#fee"/);assert.doesNotMatch(html,/href="#pembayaran"/);
+ page.run("d.user.role='admin'");html=page.run('mobileNavigation()');
+ for(const route of ['ringkasan','pertemuan','fee','pembayaran'])assert.match(html,new RegExp(`href="#${route}"`));
+ assert.match(html,/admin-bottom-nav/);assert.match(html,/Pembayaran Siswa/);
+ assert.doesNotMatch(html,/href="#kursus"|data-action="menu"/);
 });
 
 test('Teacher student list shows learning progress and published reports',()=>{
