@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Abdiajar — Ruang Belajar",
   "short_name": "Abdiajar",
-  "description": "Jadwal les, absensi, laporan tutor, fee pengajar, dan tryout Abdiajar.",
+  "description": "Jadwal les, absensi, laporan pengajar, fee pengajar, dan tryout Abdiajar.",
   "lang": "id",
   "dir": "ltr",
   "start_url": "/admin?source=pwa",

@@ -12,7 +12,7 @@ const messages={
  'tryout.create':'Tryout baru diterbitkan.','tryout.publish':'Tryout diterbitkan kembali.','tryout.pause':'Tryout dijeda.',
  'tryout.submit':'Siswa menyelesaikan tryout.',
  'teaching.claim':'Pengajar mengajukan absensi mengajar.','teaching.review':'Absensi mengajar diperiksa admin.',
- 'payroll.create':'Rekap fee tutor dibuat.','payroll.paid':'Fee tutor dicatat sudah dibayar.',
+ 'payroll.create':'Rekap fee pengajar dibuat.','payroll.paid':'Fee pengajar dicatat sudah dibayar.',
  'member.update':'Akses akun Anda diperbarui.','auth.admin-password':'Password akun Anda diperbarui oleh admin.'
 };
 const adminActions=['teaching.claim','session.attendance','session.complete','session.journal','request.create','request.withdraw','student.goal','invoice.confirm','tryout.create','tryout.publish','tryout.pause','tryout.submit'];
