@@ -13,6 +13,11 @@
 .profile-menu button:hover,.profile-menu button:focus-visible{background:#edf2fd;color:#3158c5}
 .profile-menu button .icon{width:17px;height:17px}
 .profile-panel{max-width:640px}
+.topbar-brand{display:flex;align-items:center;flex:none;margin-right:auto;min-width:0}
+.topbar-brand img{display:block;width:130px;height:auto;max-height:40px;object-fit:contain}
+.student-picker-row{display:flex;align-items:center;gap:12px;width:fit-content;max-width:100%;margin-bottom:18px;padding:10px 14px;background:#fff;border:1px solid #e2e8f0;border-radius:10px}
+.student-picker-row label{font-size:13px;font-weight:600;color:#344767}
+.student-picker-row .student-select{min-width:190px;max-width:300px;min-height:40px}
 .avatar{overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .profile-photo-field{margin-bottom:24px}
@@ -31,6 +36,9 @@
  body:has(.main-shell),body:has(.exam-shell){background:var(--ui-background)}
  .main-shell{padding-bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px))}
  .topbar{min-height:64px;height:auto;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;background:#ffffffee;border-bottom:1px solid var(--ui-border);box-shadow:none;backdrop-filter:blur(14px)}
+ .topbar-brand img{width:108px;max-height:34px}
+ .student-picker-row{width:100%;padding:10px 12px}
+ .student-picker-row .student-select{flex:1;min-width:0;max-width:none}
  .topbar .student-context>span{font-size:11px;color:var(--ui-muted)}
  .topbar .student-context>strong{font-size:14px;color:var(--ui-foreground);font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .topbar .student-select{height:42px;min-height:42px;border:1px solid var(--ui-border);border-radius:10px;background-color:var(--ui-card)}
@@ -138,6 +146,7 @@
  .ops-roster article p{font-size:13px;line-height:1.6}
 }
 @media(max-width:380px){
+ .topbar-brand img{width:88px}
  .content{padding-inline:12px}
  .topbar{padding-left:12px;padding-right:12px}
  .mobile-bottom-nav a,.mobile-bottom-nav button{font-size:10px}

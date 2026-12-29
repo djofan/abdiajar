@@ -21,10 +21,16 @@ test('Queued dialog focus stays safe when logout removes the modal before the ne
  assert.doesNotThrow(()=>frames.shift()());assert.equal(focuses,1);
 });
 
-test('Student screens identify their own profile without a pupil selector while supervisory roles retain it',()=>{
+test('Every role shows the Abdiajar logo and staff pupil selection stays in page content',()=>{
  const data=exampleData();data.selected.name='<script>Raka</script>';
- const page=portalFixture({data,hash:'#jadwal'});const own=page.run('studentContext()');assert.match(own,/&lt;script&gt;Raka/);assert.doesNotMatch(own,/<select|student-select/);
- for(const role of ['admin','teacher']){page.run(`d.user.role=${JSON.stringify(role)}`);assert.match(page.run('studentContext()'),/id="student-select"/);}
+ const page=portalFixture({data,hash:'#jadwal'});
+ for(const role of ['student','admin','teacher']){
+  page.run(`d.user.role=${JSON.stringify(role)}`);
+  assert.match(page.run('studentContext()'),/topbar-brand.*logo-original\.png/);
+  assert.doesNotMatch(page.run('studentContext()'),/student-select|Seluruh kelas & siswa/);
+  if(role==='student')assert.equal(page.run('studentPicker()'),'');
+  else assert.match(page.run('studentPicker()'),/id="student-select"/);
+ }
 });
 
 test('Account access list filters admin, teacher and student roles',async()=>{
@@ -79,9 +85,9 @@ test('Account and pupil forms expose only admin, teacher and student access',asy
  assert.match(html,/name="loginId"/);assert.match(html,/name="phone"/);assert.doesNotMatch(html,/name="studentEmail"/);assert.doesNotMatch(html,/parentEmail|orang tua/i);
 });
 
-test('Sidebar navigation changes the route explicitly before an inert mobile menu can cancel anchor activation',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo'?{hash:'#profil'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.equal(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#profil');});
+test('Sidebar navigation changes the route explicitly before an inert mobile menu can cancel anchor activation',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo,.topbar-brand'?{hash:'#profil'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.equal(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#profil');});
 
-test('Modified navigation clicks retain the browser open-in-new-tab behavior',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={ctrlKey:true,target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo'?{hash:'#pembayaran'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.notEqual(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#ringkasan');});
+test('Modified navigation clicks retain the browser open-in-new-tab behavior',async()=>{const page=portalFixture({data:exampleData()});page.context.navEvent={ctrlKey:true,target:{closest:selector=>selector==='.nav a,.mobile-bottom-nav a,.logo,.topbar-brand'?{hash:'#pembayaran'}:null},preventDefault(){this.prevented=true;}};await page.run('click(navEvent)');assert.notEqual(page.context.navEvent.prevented,true);assert.equal(page.location.hash,'#ringkasan');});
 
 test('Selected tryout results survive reload and legacy result URLs gain a durable identifier',async()=>{const data=exampleData(),result=exampleResult(),requests=[];const page=portalFixture({hash:'#hasil',fetch:async url=>{requests.push(url);return Response.json(url.startsWith('/api/bootstrap')?data:{result});}});await page.run('loadAccount()');assert.equal(page.location.hash,'#hasil/result-1');assert.match(page.nodes.get('#app').innerHTML,/Usahamu sudah satu langkah lebih jauh/);assert.match(page.nodes.get('#app').innerHTML,/½ \+ ½ = 1/);assert.ok(requests.includes('/api/results/result-1'));});
 
