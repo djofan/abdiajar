@@ -309,11 +309,11 @@ test('Inline course creation selects the saved course without replacing or submi
 
 test('Payment recap lists students and opens only their own invoices',async()=>{
  const d=data();d.students=[{id:'raka',name:'Raka Pratama',active:1},{id:'aisyah',name:'Aisyah Putri',active:1}];d.school.invoices=[{id:'bill-raka',student_id:'raka',student_name:'Raka Pratama',title:'Les Raka',number:'INV-R',class_name:'Privat Raka',amount:320000,status:'unpaid',due:'2099-01-01'},{id:'bill-aisyah',student_id:'aisyah',student_name:'Aisyah Putri',title:'Les Aisyah',number:'INV-A',class_name:'Grup Aisyah',amount:400000,status:'paid',due:'2099-01-01'}];
- const page=portalFixture({data:d,hash:'#pembayaran'});page.run('render()');let html=page.nodes.get('#app').innerHTML;assert.match(html,/Rekap pembayaran siswa/);assert.match(html,/Raka Pratama/);assert.match(html,/Aisyah Putri/);assert.match(html,/0\/1 tagihan lunas/);assert.match(html,/1\/1 tagihan lunas/);assert.match(html,/Unduh rekap pembayaran/);
- await page.event('op-student-invoices','raka');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Les Raka/);assert.doesNotMatch(html,/Les Aisyah/);
+ const page=portalFixture({data:d,hash:'#pembayaran'});page.run('render()');let html=page.nodes.get('#app').innerHTML;assert.match(html,/Rekap pembayaran siswa/);assert.match(html,/Raka Pratama/);assert.match(html,/Aisyah Putri/);assert.match(html,/Rp320.000/);assert.match(html,/Rp400.000/);assert.match(html,/Unduh rekap pembayaran/);assert.doesNotMatch(html,/Tambah siswa|data-action="invoice-form"/);
+ await page.event('op-student-invoices','raka');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Privat Raka/);assert.doesNotMatch(html,/Les Aisyah/);
  page.run("d.user.role='teacher'");assert.equal(page.run("navItems().some(x=>x[0]==='pembayaran')"),false);page.run('render()');assert.equal(page.location.hash,'#ringkasan');
 });
 
-test('Admin invoice form accepts current class packages without a stored student tariff',()=>{
- const d=data();d.school.packages[0].rate=0;const page=portalFixture({data:d});page.run('invoiceForm()');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tarif per pertemuan siswa/);assert.match(html,/name="rate"[^>]*required min="1"/);assert.match(html,/Siswa dan paket yang ditagihkan/);
+test('Admin class invoice form asks for one total and allows unlimited installments',()=>{
+ const d=data();const page=portalFixture({data:d});page.run("invoiceForm('student-raka')");const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Total biaya kelas/);assert.match(html,/name="totalAmount"/);assert.match(html,/cicilan berapa kali pun/);assert.doesNotMatch(html,/Tarif per pertemuan siswa|Jumlah sesi dalam tagihan/);
 });

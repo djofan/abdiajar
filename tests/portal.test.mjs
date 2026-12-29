@@ -97,7 +97,7 @@ test('Denied result links show no cached result or answer key',async()=>{const d
 
 test('Invoice and receipt export escape HTML and retain authoritative amounts',async()=>{const data=exampleData();data.invoices[0].title='<script>alert(1)</script>';const page=portalFixture({data});page.run('invoiceDownload("invoice-1")');let text=await page.downloads[0].blob.text();assert.equal(page.downloads[0].name,'INV-DEMO-1-kuitansi.html');assert.match(text,/KUITANSI PEMBAYARAN/);assert.match(text,/Rp150.000/);assert.match(text,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);assert.doesNotMatch(text,/<script>alert\(1\)<\/script>/);page.run('d.invoices[0].status="unpaid"; invoiceDownload("invoice-1")');text=await page.downloads[1].blob.text();assert.equal(page.downloads[1].name,'INV-DEMO-1.html');assert.match(text,/bukan bukti pembayaran/);});
 
-test('CSV export neutralizes spreadsheet formulas and preserves quoted values',async()=>{const data=exampleData();data.selected.name='=HYPERLINK("https://example.invalid")';data.invoices[0].period='Uji, "kutip"';const page=portalFixture({data});page.run('invoiceCSV()');const csv=await page.downloads[0].blob.text();assert.match(csv,/"'=HYPERLINK\(""https:\/\/example.invalid""\)"/);assert.match(csv,/"Uji, ""kutip"""/);assert.match(csv,/"150000"/);});
+test('CSV export neutralizes spreadsheet formulas and includes paid and remaining balances',async()=>{const data=exampleData();data.selected.name='=HYPERLINK("https://example.invalid")';data.invoices[0].paid_amount=50000;const page=portalFixture({data});page.run('invoiceCSV()');const csv=await page.downloads[0].blob.text();assert.match(csv,/"'=HYPERLINK\(""https:\/\/example.invalid""\)"/);assert.match(csv,/"150000","50000","100000"/);});
 
 test('Calendar export contains scheduled sessions in UTC and escapes multiline details',async()=>{const page=portalFixture({data:exampleData()});page.run('calendarDownload()');const ics=await page.downloads[0].blob.text();assert.equal(page.downloads[0].name,'jadwal-abdiajar.ics');assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n'));assert.equal((ics.match(/BEGIN:VEVENT/g)||[]).length,1);assert.match(ics,/DTSTART:20261204T040000Z/);assert.match(ics,/DTEND:20261204T050000Z/);assert.match(ics,/Pecahan\\, persen\\; latihan\\nberikutnya/);assert.doesNotMatch(ics,/session-done/);});
 
@@ -114,10 +114,10 @@ test('Package billing defaults to remaining sessions and includes neither paid n
  const data=exampleData();data.enrollments=[{id:'enrollment-1',total:8}];data.invoices=[{enrollment_id:'enrollment-1',quantity:2,status:'paid'},{enrollment_id:'enrollment-1',quantity:3,status:'unpaid'},{enrollment_id:'enrollment-1',quantity:2,status:'void'}];const page=portalFixture({data});assert.equal(page.run('remainingPackage(d.enrollments[0])'),3);
 });
 
-test('Global admin billing includes packages for every pupil and counts their existing invoices',()=>{
- const d=exampleData();d.user.role='admin';d.enrollments=[];d.school={packages:[{id:'other-package',program_id:'math',class_name:'Grup Matematika',student_name:'Siswa Lain',student_active:1,total:8,rate:50000,status:'active'}],invoices:[{enrollment_id:'other-package',quantity:4,status:'paid'}]};
- const page=portalFixture({data:d});page.run('invoiceForm()');const html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Siswa Lain · Grup Matematika · 4 sesi/);assert.match(html,/value="4"/);assert.match(html,/Rp200.000/);
+test('Admin chooses a student before setting one class total',()=>{
+ const d=exampleData();d.user.role='admin';d.enrollments=[];d.students.push({id:'other-student',name:'Siswa Lain',active:1});d.school={packages:[{id:'other-package',student_id:'other-student',program_id:'math',class_name:'Grup Matematika',student_name:'Siswa Lain',student_active:1,total:8,status:'active'}],invoices:[]};
+ const page=portalFixture({data:d});page.run("invoiceForm('other-student')");const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Siswa Lain/);assert.match(html,/Grup Matematika/);assert.match(html,/Total biaya kelas/);assert.doesNotMatch(html,/Siswa dan paket yang ditagihkan|Jumlah sesi dalam tagihan/);
 });
 
 test('A removed saved pupil selection recovers to the current permitted workspace',async()=>{
