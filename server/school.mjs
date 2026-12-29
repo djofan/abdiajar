@@ -104,7 +104,6 @@ async function readyToClose(db,x){
  const rows=await all(db,"SELECT * FROM sessions WHERE class_meeting_id=? AND status<>'cancelled'",[x.id]);
  if(!rows.length)fail(409,'Pertemuan ini tidak memiliki peserta.');
  if(rows.some(s=>s.attendance==='unrecorded'))fail(409,'Catat absensi seluruh siswa sebelum menutup pertemuan.');
- if(rows.some(s=>['present','late'].includes(s.attendance)&&(s.status!=='done'||!s.report_at)))fail(409,'Terbitkan laporan harian untuk seluruh siswa yang hadir atau terlambat.');
  return rows;
 }
 
@@ -126,7 +125,7 @@ async function mutateMeeting(db,m,x,b){
   await readyToClose(db,x);
   const results=await db.batch([
    statement(db,"UPDATE class_meetings SET status='done',closed_at=?,mutation_id=?,revision=revision+1 WHERE id=? AND revision=? AND status<>'cancelled'",[stamp(),nonce,x.id,rev]),
-   statement(db,"UPDATE sessions SET closed_at=coalesce(closed_at,?),revision=revision+1 WHERE class_meeting_id=? AND status<>'cancelled' AND closed_at IS NULL AND EXISTS(SELECT 1 FROM class_meetings WHERE id=? AND mutation_id=?)",[stamp(),x.id,x.id,nonce]),
+   statement(db,"UPDATE sessions SET status=CASE WHEN attendance IN ('present','late') THEN 'done' ELSE status END,completed_at=CASE WHEN attendance IN ('present','late') THEN coalesce(completed_at,?) ELSE completed_at END,closed_at=coalesce(closed_at,?),revision=revision+1 WHERE class_meeting_id=? AND status<>'cancelled' AND closed_at IS NULL AND EXISTS(SELECT 1 FROM class_meetings WHERE id=? AND mutation_id=?)",[stamp(),stamp(),x.id,x.id,nonce]),
   ]);if(!results[0].meta?.changes)fail(409,'Pertemuan sudah berubah. Muat ulang.','conflict');await audit(db,m,'meeting.finish',x.id,'Pertemuan ditutup; hanya kehadiran yang selesai memakai sesi paket.').run();return {ok:true,id:x.id};
  }
  if(await one(db,'SELECT id FROM teaching_attendance WHERE meeting_id=?',[x.id]))fail(409,'Absensi mengajar sudah diajukan. Jadwal dan pertemuan terkunci.');
@@ -156,7 +155,7 @@ async function claimTeaching(db,m,x,b){
  if(existing&&existing.status!=='rejected')fail(409,'Absensi mengajar sudah tercatat satu kali untuk pertemuan ini.');
  if(existing&&existing.revision!==revision(b))fail(409,'Absensi sudah berubah. Muat ulang.','conflict');
  const nonce=uuid(),id=existing?.id||key(b),commands=[statement(db,"UPDATE class_meetings SET status='done',closed_at=coalesce(closed_at,?),mutation_id=?,revision=revision+1 WHERE id=? AND revision=? AND status<>'cancelled'",[stamp(),nonce,x.id,integer(b.meetingRevision,'Versi pertemuan',0,2147483647)])];
- commands.push(statement(db,"UPDATE sessions SET closed_at=coalesce(closed_at,?),revision=revision+1 WHERE class_meeting_id=? AND status<>'cancelled' AND closed_at IS NULL AND EXISTS(SELECT 1 FROM class_meetings WHERE id=? AND mutation_id=?)",[stamp(),x.id,x.id,nonce]));
+ commands.push(statement(db,"UPDATE sessions SET status=CASE WHEN attendance IN ('present','late') THEN 'done' ELSE status END,completed_at=CASE WHEN attendance IN ('present','late') THEN coalesce(completed_at,?) ELSE completed_at END,closed_at=coalesce(closed_at,?),revision=revision+1 WHERE class_meeting_id=? AND status<>'cancelled' AND closed_at IS NULL AND EXISTS(SELECT 1 FROM class_meetings WHERE id=? AND mutation_id=?)",[stamp(),stamp(),x.id,x.id,nonce]));
  if(existing)commands.push(statement(db,"UPDATE teaching_attendance SET status='pending',fee_rate=?,note=?,review_note='',reviewed_at=NULL,reviewed_by=NULL,submitted_at=?,revision=revision+1 WHERE id=? AND status='rejected' AND revision=? AND EXISTS(SELECT 1 FROM class_meetings WHERE id=? AND mutation_id=?)",[x.fee_rate,note,stamp(),id,existing.revision,x.id,nonce]));
  else commands.push(statement(db,"INSERT INTO teaching_attendance(id,meeting_id,teacher_id,fee_rate,note,submitted_at) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM class_meetings WHERE id=? AND mutation_id=?)",[id,x.id,m.id,x.fee_rate,note,stamp(),x.id,nonce]));
  const result=await db.batch(commands);if(!result[0].meta?.changes||!result.at(-1).meta?.changes)fail(409,'Pertemuan atau absensi sudah berubah. Muat ulang.','conflict');

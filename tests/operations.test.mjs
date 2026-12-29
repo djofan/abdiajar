@@ -49,6 +49,15 @@ test('Cancelling a student attendance form returns to the attendance list',async
  assert.equal(page.location.hash,'#pertemuan');assert.equal(page.nodes.get('#modal-root').innerHTML,'');
 });
 
+test('A completed attendance can still receive its optional report later',async()=>{
+ const d=data();d.user.role='teacher';const meeting={id:'own',class_id:'group',class_name:'Grup A',teacher_id:d.user.id,date:'2020-01-01',time:'10:00',duration:60,status:'done',fee_rate:60000};
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meeting,roster:[{id:'lesson',student_name:'Adam',attendance:'present',status:'done',closed_at:'2020-01-01T04:00:00Z',report_at:null,report_score:null,revision:2}],attendance:null})});
+ await page.event('op-meeting','own');let html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Tulis laporan/);assert.doesNotMatch(html,/Laporan terbit/);
+ await page.event('op-lesson','lesson');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/Terbitkan laporan/);
+});
+
 test('Teacher class list and details exclude classes assigned to another teacher',async()=>{
  const d=data();d.user.role='teacher';d.user.id='teacher-a';d.school.classes=[{...d.school.classes[0],id:'own',name:'Kelas Saya',teacher_id:'teacher-a'},{...d.school.classes[0],id:'other',name:'Kelas Pengajar Lain',teacher_id:'teacher-b'}];
  d.school.upcoming=[{id:'own-meeting',teacher_id:'teacher-a',class_id:'own',class_name:'Kelas Saya',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other-meeting',teacher_id:'teacher-b',class_id:'other',class_name:'Kelas Pengajar Lain',date:'2099-01-01',time:'12:00',duration:60,participants:1,kind:'private',status:'scheduled'}];

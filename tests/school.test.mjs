@@ -62,20 +62,23 @@ test('A pupil joining an existing group receives future meetings only within the
  assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM sessions WHERE enrollment_id=?').get(b).n,1);
 });
 
-test('Student attendance and teaching checkout are distinct; incomplete reports and early claims are rejected',async t=>{
+test('Student attendance is required for teaching checkout while reports are optional',async t=>{
  const f=await setup(t),x=await meeting(f,{makePast:false});assert.equal((await claim(f,x.id)).status,409);
  f.DB.db.prepare('UPDATE class_meetings SET date=? WHERE id=?').run(past,x.id);f.DB.db.prepare('UPDATE sessions SET date=? WHERE class_meeting_id=?').run(past,x.id);
  assert.equal((await claim(f,x.id)).status,409);
  for(const s of x.roster)assert.equal((await f.request('teacher','sessions/'+s.id,'PATCH',{action:'attendance',attendance:'present',revision:0})).status,200);
- assert.equal((await claim(f,x.id)).status,409);
+ assert.equal((await claim(f,x.id)).status,200);
  const raw=(await f.request('teacher','meetings/'+x.id)).data;
- for(const s of raw.roster)await complete(f,s);
- assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM teaching_attendance').get().n,0);
+ assert.ok(raw.roster.every(s=>s.status==='done'&&s.report_at===null));
+ assert.equal(f.DB.db.prepare("SELECT count(*) AS n FROM sessions WHERE class_meeting_id=? AND status='done'").get(x.id).n,x.roster.length);
+ assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM teaching_attendance').get().n,1);
  assert.equal((await f.request('admin','meetings/'+x.id+'/teaching-attendance','POST',{confirmed:true,meetingRevision:0})).status,403);
  assert.equal((await claim(f,x.id,{confirmed:false})).status,400);
- const result=await claim(f,x.id);assert.equal(result.status,200,JSON.stringify(result.data));assert.equal((await claim(f,x.id)).status,409);
+ assert.equal((await claim(f,x.id)).status,409);
  const a=f.DB.db.prepare('SELECT * FROM teaching_attendance').get();assert.equal(a.status,'pending');assert.equal(a.fee_rate,60000);
  assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM teaching_attendance').get().n,1);
+ const lesson=raw.roster[0];assert.equal((await f.request('teacher','sessions/'+lesson.id,'PATCH',{action:'journal',topic:'Pecahan',progress:'Sudah paham',revision:lesson.revision})).status,200);
+ assert.equal(f.DB.db.prepare('SELECT count(*) AS n FROM sessions WHERE class_meeting_id=? AND report_at IS NOT NULL').get(x.id).n,1);
 });
 
 test('Only a completed present pupil consumes a session; an excused pupil keeps their remaining sessions',async t=>{
