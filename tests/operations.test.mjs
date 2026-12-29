@@ -16,7 +16,7 @@ test('One admin panel exposes all operational destinations without duplicate cla
  assert.equal(items[0][1],'Beranda');
  for(const route of ['kursus','pertemuan','fee'])assert.equal(items.filter(item=>item[0]===route).length,1);
  assert.equal(items.some(item=>['jadwal','kelas'].includes(item[0])),false);
- assert.equal(items.find(item=>item[0]==='fee')[1],'Fee');
+ assert.equal(items.find(item=>item[0]==='fee')[1],'Fee Pengajar');
  page.location.hash='#absensi';assert.equal(page.run('pageLabel()'),'Absensi per siswa');
 });
 
@@ -60,7 +60,7 @@ test('Student account choices exclude accounts already linked to another active 
 test('Admin monitoring opens per class and shows pupil attendance without a period filter',async()=>{
  const d=data();d.school.meetings=[{id:'meeting',class_id:'group',class_name:'Grup A',kind:'group',teacher_name:'Tutor A',date:'2026-12-01',time:'08:00',duration:60,participants:2,present_count:1,absent_count:1,unrecorded_count:0,report_count:1,status:'done',teaching_status:'pending'}];
  const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:d.school.meetings})});let html=page.run('ops.meetingsPage()');assert.match(html,/Laporan/);assert.doesNotMatch(html,/ops-period|Hadir\/terlambat/);await page.event('op-class-meetings','group');html=page.run('ops.meetingsPage()');
- assert.match(html,/Semua pertemuan/);assert.doesNotMatch(html,/ops-period|Tampilkan periode/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Belum dicatat <strong>0/);assert.match(html,/Laporan terbit <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
+ assert.match(html,/Semua pertemuan/);assert.doesNotMatch(html,/ops-period|Tampilkan periode|Mode pantau: pengisian absensi|Belum dicatat <strong>|Laporan terbit <strong>/);assert.match(html,/Matematika · Grup · Tutor A · 1 siswa/);assert.match(html,/Hadir\/terlambat <strong>1/);assert.match(html,/Izin\/sakit\/tanpa keterangan <strong>1/);assert.match(html,/Absensi mengajar menunggu admin/);
 });
 
 test('Admin report meetings are ordered by proximity to the current time',async()=>{
@@ -291,7 +291,7 @@ test('Class roster lets groups grow automatically while a full private class sta
 
 test('Admin navigation uses concise names and hides the courses tab while teacher labels stay unchanged',async()=>{
  const d=data(),page=portalFixture({data:d});const nav=page.run('navItems()');
- assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan','Fee','Pembayaran Siswa','Akses Akun']);
+ assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan Absensi','Fee Pengajar','Pembayaran Siswa','Akses Akun']);
  let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
  await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
  page.run("d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id");const teacher=page.run('navItems()');assert.equal(teacher.find(x=>x[0]==='pertemuan')[1],'Absensi');assert.equal(teacher.find(x=>x[0]==='kursus')[1],'Kelas');assert.equal(teacher.find(x=>x[0]==='fee')[1],'Fee Saya');assert.equal(teacher.some(x=>['laporan','jadwal','absensi'].includes(x[0])),false);
