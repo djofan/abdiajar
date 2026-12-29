@@ -49,6 +49,15 @@ test('Cancelling a student attendance form returns to the attendance list',async
  assert.equal(page.location.hash,'#pertemuan');assert.equal(page.nodes.get('#modal-root').innerHTML,'');
 });
 
+test('Cancelling a teaching attendance form returns to the attendance list',async()=>{
+ const d=data();d.user.role='teacher';const meeting={id:'own',class_id:'group',class_name:'Grup A',teacher_id:d.user.id,date:'2020-01-01',time:'10:00',duration:60,status:'scheduled',fee_rate:100000,revision:1};
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meeting,roster:[{id:'lesson',student_name:'Adam',attendance:'present',status:'scheduled',revision:1}],attendance:null})});
+ await page.event('op-meeting','own');await page.event('op-claim-form','own');
+ assert.match(page.nodes.get('#modal-root').innerHTML,/data-action="op-attendance-cancel"/);
+ await page.event('op-attendance-cancel','');
+ assert.equal(page.location.hash,'#pertemuan');assert.equal(page.nodes.get('#modal-root').innerHTML,'');
+});
+
 test('A completed attendance can still receive its optional report later',async()=>{
  const d=data();d.user.role='teacher';const meeting={id:'own',class_id:'group',class_name:'Grup A',teacher_id:d.user.id,date:'2020-01-01',time:'10:00',duration:60,status:'done',fee_rate:60000};
  const page=portalFixture({data:d,fetch:async()=>Response.json({meeting,roster:[{id:'lesson',student_name:'Adam',attendance:'present',status:'done',closed_at:'2020-01-01T04:00:00Z',report_at:null,report_score:null,revision:2}],attendance:null})});
