@@ -106,6 +106,7 @@
  .detail-row strong{font-weight:600}
  .mobile-bottom-nav{min-height:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px));padding:5px max(6px,env(safe-area-inset-right,0px)) calc(5px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));background:#ffffffed;border-top:1px solid var(--ui-border);box-shadow:0 -3px 14px #172b4d09}
  .mobile-bottom-nav.admin-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .mobile-bottom-nav.teacher-bottom-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
  .mobile-bottom-nav a,.mobile-bottom-nav button{gap:3px;min-height:56px;padding:5px 2px;border-radius:9px;font:550 11px/1.25 var(--font);color:#64748b}
  .admin-bottom-nav a span{max-width:100%;text-align:center;white-space:normal;overflow-wrap:normal}
  .mobile-bottom-nav .icon{width:20px;height:20px;stroke-width:1.8}
