@@ -36,8 +36,11 @@ test('Teacher overview uses all own assignments rather than the selected pupil',
 });
 
 test('Teacher absences list only meetings assigned to that teacher, including backups',()=>{
- const d=data();d.user.role='teacher';d.school.upcoming=[{id:'own',teacher_id:d.user.id,class_name:'Kelas sendiri',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'backup',teacher_id:d.user.id,scheduled_teacher_id:'other',class_name:'Kelas pengganti',date:'2099-01-02',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other',teacher_id:'other',class_name:'Kelas tutor lain',date:'2099-01-03',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'}];
- const page=portalFixture({data:d}),html=page.run('ops.meetingsPage()');assert.match(html,/Absensi siswa/);assert.match(html,/Kelas sendiri/);assert.match(html,/Kelas pengganti/);assert.doesNotMatch(html,/Kelas tutor lain|Absensi per siswa|Laporan harian/);
+ const d=data();d.user.role='teacher';d.school.upcoming=[{id:'own',class_id:'own-class',teacher_id:d.user.id,class_name:'Kelas sendiri',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'backup',class_id:'backup-class',teacher_id:d.user.id,scheduled_teacher_id:'other',class_name:'Kelas pengganti',date:'2099-01-02',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other',class_id:'other-class',teacher_id:'other',class_name:'Kelas tutor lain',date:'2099-01-03',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'}];
+ const page=portalFixture({data:d});let html=page.run('ops.meetingsPage()');assert.match(html,/Pilih kelas/);assert.match(html,/Kelas sendiri/);assert.match(html,/Kelas pengganti/);assert.doesNotMatch(html,/Kelas tutor lain|Pertemuan mendatang|Laporan harian/);
+ page.context.classEvent={target:{name:'classId',value:'backup-class',closest:()=>({dataset:{form:'op-attendance-class'}})}};
+ page.run('ops.handleChange(classEvent)');html=page.run('ops.meetingsPage()');assert.match(html,/Kelas pengganti/);assert.match(html,/Pengajar pengganti/);assert.doesNotMatch(html,/data-id="own"|data-id="other"/);
+ page.context.classEvent.target.value='';page.run('ops.handleChange(classEvent)');assert.doesNotMatch(page.run('ops.meetingsPage()'),/Pertemuan mendatang/);
 });
 
 test('Cancelling a student attendance form returns to the attendance list',async()=>{
@@ -235,8 +238,10 @@ test('Class detail opens meeting management instead of adding individual meeting
  assert.match(html,/data-action="op-class-schedule"/);assert.doesNotMatch(html,/Tambah pertemuan|Tambah paket siswa|Paket dan sisa sesi siswa|Ubah paket/);
 });
 
-test('Teacher monitoring retains its upcoming meetings and selectable period',()=>{
- const d=data();d.user.role='teacher';const page=portalFixture({data:d});const html=page.run('ops.meetingsPage()');
+test('Teacher monitoring shows meetings and period only after choosing a class',()=>{
+ const d=data();d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id;const page=portalFixture({data:d});let html=page.run('ops.meetingsPage()');
+ assert.doesNotMatch(html,/Pertemuan mendatang|Tampilkan periode/);
+ page.context.classEvent={target:{name:'classId',value:'group',closest:()=>({dataset:{form:'op-attendance-class'}})}};page.run('ops.handleChange(classEvent)');html=page.run('ops.meetingsPage()');
  assert.match(html,/Pertemuan mendatang/);assert.match(html,/Tampilkan periode/);assert.match(html,/Riwayat pada periode terpilih/);
 });
 

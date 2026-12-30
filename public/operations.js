@@ -1,5 +1,5 @@
 let ui,period=null,classFilter='',classMeetingRows=[],classMeetingId='',feeTeacherId='',paymentFilter='Semua',meetingView=null,summaryView=null,payrollView=null,includeArchived=false,showPaused=false;
-export function configureOperations(context){ui=context;}
+export function configureOperations(context){ui=context;resetOperations();}
 export function resetOperations(){period=null;classFilter='';classMeetingRows=[];classMeetingId='';feeTeacherId='';paymentFilter='Semua';meetingView=null;summaryView=null;payrollView=null;includeArchived=false;showPaused=false;}
 const data=()=>ui.data(),school=()=>data().school||{classes:[],packages:[],meetings:[],upcoming:[],attendance:[],batches:[],invoices:[],lowPackages:[],summary:{}};
 const esc=v=>ui.esc(v),money=v=>ui.rupiah(Number(v)||0),btn=(...args)=>ui.button(...args),badge=(...args)=>ui.pill(...args),note=(...args)=>ui.notice(...args);
@@ -50,6 +50,12 @@ function submittedSizes(values,v){
 
 export function handleChange(event){
  const target=event.target,f=target.closest('form[data-form]');if(!f)return false;
+ if(f.dataset?.form==='op-attendance-class'&&target.name==='classId'){
+  const ownClasses=school().classes.filter(c=>c.teacher_id===data().user.id).map(c=>c.id);
+  const backupClasses=[...school().upcoming,...school().meetings].filter(x=>x.teacher_id===data().user.id).map(x=>x.class_id);
+  classFilter=target.value&&[...ownClasses,...backupClasses].includes(target.value)?target.value:'';
+  ui.render();return true;
+ }
  if(f.dataset?.form==='op-class'&&target.name==='scheduleNow'){const schedule=f.querySelector('[data-plan-schedule]');schedule.hidden=!target.checked;schedule.disabled=!target.checked;return true;}
  if(f.dataset?.form==='op-class'&&['kind','studentIds','selectAllStudents','studentSearch'].includes(target.name))return updateRoster(f,target);
  if(f.dataset?.form==='op-class'&&['packageChoice','total'].includes(target.name)){const n=Number(target.name==='total'?target.value:target.value==='custom'?f.querySelector('[name="total"]').value:target.value);if(Number.isInteger(n)&&n>=1&&n<=200){const rows=f.querySelector('[data-class-schedules]');if(rows)rows.outerHTML=scheduleFields(n);}}
@@ -119,11 +125,15 @@ function adminClassAttendance(manage=false){
 export function classSchedulesPage(){return adminClassAttendance(true);}
 export function meetingsPage(){
  if(ui.isAdmin())return adminClassAttendance();
- const s=school(),own=x=>x.teacher_id===data().user.id,upcoming=s.upcoming.filter(x=>own(x)&&(!classFilter||x.class_id===classFilter)),history=s.meetings.filter(x=>own(x)&&(!classFilter||x.class_id===classFilter));
- return ui.intro('Absensi siswa','Catat kehadiran siswa pada pertemuan yang Anda ajar.',btn('Kelas','go','kursus','secondary'))+
- (classFilter?note('Pilihan kelas: '+esc(classById(classFilter)?.name||'Kelas')+' '+btn('Semua kelas','op-clear-class','','text-link')):'')+
+ const s=school(),own=x=>x.teacher_id===data().user.id,upcoming=s.upcoming.filter(x=>own(x)&&x.class_id===classFilter),history=s.meetings.filter(x=>own(x)&&x.class_id===classFilter);
+ const choices=new Map(s.classes.filter(c=>c.teacher_id===data().user.id).map(c=>[c.id,c.name]));
+ for(const x of [...s.upcoming,...s.meetings])if(own(x)&&x.class_id&&!choices.has(x.class_id))choices.set(x.class_id,x.class_name||'Kelas pengganti');
+ const selected=choices.has(classFilter)?classFilter:'';
+ return ui.intro('Absensi siswa','Pilih kelas untuk melihat dan mengisi absensi pertemuannya.')+
+ `<section class="panel ops-attendance-class-picker">${ui.form('op-attendance-class',ui.select('Pilih kelas','classId',[['','Pilih kelas…'],...[...choices].map(([id,name])=>[id,name])],selected))}</section>`+
+ (!selected?'':
  `<details class="ops-guide"><summary>Cara mencatat absensi</summary><p>Buka pertemuan yang Anda ajar, catat kehadiran seluruh siswa, lalu absen mengajar agar fee dapat diperiksa admin.</p></details>
- <h2 class="ops-section-title">Pertemuan mendatang</h2><div class="ops-meeting-grid">${meetingCards(upcoming)}</div>${periodForm()}<h2 class="ops-section-title">Riwayat pada periode terpilih</h2><div class="ops-meeting-grid">${meetingCards(history)}</div>`;
+ <h2 class="ops-section-title">Pertemuan mendatang</h2><div class="ops-meeting-grid">${meetingCards(upcoming)}</div>${periodForm()}<h2 class="ops-section-title">Riwayat pada periode terpilih</h2><div class="ops-meeting-grid">${meetingCards(history)}</div>`);
 }
 
 export function feesPage(){
