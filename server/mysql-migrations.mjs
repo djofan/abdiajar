@@ -1,6 +1,14 @@
 import {createHash} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 
+export function mysqlMigrationStatements(sql){
+ const delimiter='--> statement-breakpoint';
+ // Simple migrations may contain several DDL lines without explicit breakpoints.
+ // Keep explicit delimiters for routines, whose bodies contain semicolons.
+ const parts=sql.includes(delimiter)?sql.split(delimiter):sql.split(/;\s*\n(?=(?:CREATE|ALTER|DROP|INSERT|UPDATE)\b)/i);
+ return parts.map(part=>part.replace(/^\s*--[^\n]*$/gm,'').trim()).filter(Boolean);
+}
+
 export async function migrateMysql(DB,directory=new URL('../db/mysql/',import.meta.url)){
  const files=(await readdir(directory)).filter(f=>/^\d{4}_[a-z0-9_]+\.sql$/.test(f)).sort();
  if(!files.length)throw new Error('No MySQL migrations were found.');
@@ -32,7 +40,7 @@ export async function migrateMysql(DB,directory=new URL('../db/mysql/',import.me
    if(!previous)await connection.execute("INSERT INTO abdiajar_mysql_migrations(name,checksum,state) VALUES(?,?,'running')",[name,checksum]);
    const [completed]=await connection.execute('SELECT position FROM abdiajar_mysql_migration_steps WHERE name=?',[name]);
    const done=new Set(completed.map(row=>row.position));
-   const statements=sql.split('--> statement-breakpoint').map(part=>part.replace(/^\s*--[^\n]*$/gm,'').trim()).filter(Boolean);
+   const statements=mysqlMigrationStatements(sql);
    for(let position=0;position<statements.length;position++){
     if(done.has(position))continue;
     const statement=statements[position],trigger=statement.match(/^CREATE TRIGGER `([a-z0-9_]+)`/i);
