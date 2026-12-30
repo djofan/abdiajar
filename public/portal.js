@@ -111,7 +111,7 @@ function studentContext(){
  return `<a class="topbar-brand" href="#ringkasan" aria-label="Abdiajar, kembali ke beranda"><img src="/logo-original.png" alt="Abdiajar"></a>`;
 }
 function studentPicker(){
- if(path()==='profil'||d.user.role==='student'||isStaff()&&(['kursus','jadwal-kelas','pertemuan','fee','murid','akses','pengaturan','perkembangan'].includes(path())||path()==='ringkasan'||isAdmin()&&path()==='pembayaran')||!d.students.length)return '';
+ if(path()==='profil'||d.user.role==='student'||isStaff()&&(['kursus','jadwal-kelas','pertemuan','fee','murid','akses','pengaturan','perkembangan','tryout','tryout-buat'].includes(path())||path()==='ringkasan'||isAdmin()&&path()==='pembayaran')||!d.students.length)return '';
  return `<div class="student-picker-row"><label for="student-select">Siswa</label><select id="student-select" class="student-select" aria-label="Pilih murid">${d.students.map(s=>`<option value="${s.id}" ${s.id===selectedId?'selected':''}>${esc(s.name)}${s.active?'':' · arsip'}</option>`).join('')}</select></div>`;
 }
 function pageLabel(){return navItems().find(n=>n[0]===path())?.[1]||({'jadwal-kelas':'Pertemuan kelas',absensi:'Absensi per siswa',jadwal:'Jadwal siswa',kelas:'Paket siswa',hasil:'Hasil Latihan'})[path()]||'Ruang Belajar';}
