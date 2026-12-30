@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture} from './api-fixture.mjs';
+import {fixture,identity} from './api-fixture.mjs';
 import {portalFixture,exampleData} from './portal-fixture.mjs';
 
 test('Admin can monitor but cannot record attendance, publish or revise reports, close lessons or claim teaching fees',async t=>{
@@ -49,7 +49,9 @@ test('Admin class history includes all dates independently of the fee period and
  const second=await f.create('classes/'+cls+'/meetings',{date:'2099-08-15',time:'10:00',duration:60,mode:'Daring'});
  f.DB.db.prepare("UPDATE class_meetings SET date='2020-01-15' WHERE id=?").run(first);
  const result=await f.request('admin','classes/'+cls+'/meeting-history?from=2026-01-01&to=2026-01-31');assert.equal(result.status,200);assert.deepEqual(result.data.meetings.map(x=>x.id),[second,first]);assert.ok(result.data.meetings.every(x=>x.class_id===cls));
- assert.equal((await f.request('teacher','classes/'+cls+'/meeting-history')).status,403);
+ assert.deepEqual((await f.request('teacher','classes/'+cls+'/meeting-history')).data.meetings.map(x=>x.id),[second,first]);
+ const other=await f.createLegacyClass({courseId:'math',name:'Kelas Pengajar Lain',teacherId:f.DB.db.prepare('SELECT id FROM members WHERE email=?').get(identity.teacher2[1]).id});
+ assert.equal((await f.request('teacher','classes/'+other+'/meeting-history')).status,403);
  assert.equal((await f.request('student','classes/'+cls+'/meeting-history')).status,403);
  assert.equal((await f.request('admin','classes/missing/meeting-history')).status,404);
 });

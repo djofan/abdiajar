@@ -201,7 +201,7 @@ export async function schoolRoute({db,m,url,method,parts,b}){
   }
   const c=await classAccess(db,m,id);
   if(method==='GET'&&sub==='meeting-history'){
-   admin(m);const meetings=await all(db,`${meetingSelect} WHERE x.class_id=? ORDER BY x.date DESC,x.time DESC,x.id`,[id]);
+   const meetings=await all(db,`${meetingSelect} WHERE x.class_id=? ORDER BY x.date DESC,x.time DESC,x.id`,[id]);
    return {classId:id,meetings};
   }
   if(method==='POST'&&sub==='complete-plan'){

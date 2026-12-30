@@ -172,6 +172,12 @@ function openClass(id){
 }
 async function showClassMeetings(id,{refresh=true}={}){const c=classById(id);if(!c)return;if(refresh||classMeetingId!==id){const result=await loadDetail('classes/'+id+'/meeting-history','Memuat pertemuan','Menyiapkan jadwal '+c.name+'…');if(!result)return;classMeetingRows=result.meetings;classMeetingId=id;}const rows=meetingsNearest(classMeetingRows),missing=Math.max(0,(c.meeting_total||0)-rows.length);
  show(esc(c.name),`<p class="modal-copy">${rows.length}/${c.meeting_total||rows.length} pertemuan dijadwalkan. Jadwal terdekat tampil lebih dulu.</p><div class="ops-meeting-list">${rows.map(x=>`<article class="ops-list-row"><div><strong>${ui.date(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</strong><p>${x.time} WIB · ${x.duration} menit · ${esc(x.teacher_name||c.teacher_name||'Pengajar')}</p>${meetingStatus(x)}</div><div class="ops-actions">${x.status==='scheduled'&&!x.teaching_status&&!x.present_count&&!x.absent_count&&!x.report_count?btn('Edit jadwal','op-class-edit-meeting',x.id,'secondary')+btn('Atur pengajar / backup','op-class-assignment',x.id,'secondary'):''}</div></article>`).join('')}${Array.from({length:missing},(_,i)=>`<article class="ops-list-row"><div><strong>Pertemuan ${rows.length+i+1}</strong><p>Waktu belum ditentukan</p></div>${btn('Atur jadwal','op-plan-form',id,'secondary')}</article>`).join('')}</div>`,'Jadwal kelas dapat diisi dan diubah sebelum pertemuan berlangsung.',true);}
+async function showTeacherClassMeetings(id){
+ const c=classById(id);if(!c||c.teacher_id!==data().user.id)return;
+ const result=await loadDetail('classes/'+id+'/meeting-history','Memuat pertemuan','Menyiapkan jadwal '+c.name+'…');if(!result)return;
+ const rows=meetingsNearest(result.meetings),missing=Math.max(0,(c.meeting_total||0)-rows.length);
+ show(esc(c.name),`<p class="modal-copy">${rows.length}/${c.meeting_total||rows.length} pertemuan dijadwalkan.</p><div class="ops-meeting-list">${rows.map(x=>`<article class="ops-list-row"><div><strong>${ui.date(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</strong><p>${x.time} WIB · ${x.duration} menit · ${esc(x.teacher_name||c.teacher_name||'Pengajar')}</p>${meetingStatus(x)}</div></article>`).join('')}${Array.from({length:missing},(_,i)=>`<article class="ops-list-row"><div><strong>Pertemuan ${rows.length+i+1}</strong><p>Waktu belum ditentukan</p></div></article>`).join('')}</div>`,'Jadwal pertemuan kelas.',true);
+}
 function completePlanForm(id){
  const c=classById(id),count=c.meeting_total-classMeetingRows.length;if(count<=0)return;
  show('Atur jadwal pertemuan',ui.form('op-complete-plan',`<input type="hidden" name="count" value="1">`+scheduleFields(1,classMeetingRows.length)+ui.actions('Simpan jadwal'),id,c.revision),'Sisa '+count+' pertemuan belum dijadwalkan. Jadwal lain dan riwayat absensi tetap tersimpan.',true);
@@ -236,10 +242,10 @@ export async function handleClick(action,id){
   case 'op-class':openClass(id);break;
   case 'op-package-form':packageForm(id);break;
   case 'op-package-edit':{const e=packageById(id);show('Ubah paket siswa',ui.form('op-package-edit',ui.field('Jumlah sesi paket','total',e.total,'number','required min="1" max="200"')+`<input type="hidden" name="rate" value="${e.rate}">`+note('Jumlah sesi tidak boleh kurang dari pertemuan yang sudah dipakai atau dijadwalkan.')+ui.actions('Simpan paket'),id,e.revision),esc(e.student_name));break;}
-  case 'op-class-schedule':if(ui.isAdmin())await showClassMeetings(id);else if(classById(id)?.teacher_id===data().user.id){classFilter=id;ui.go('pertemuan');}break;
+  case 'op-class-schedule':if(ui.isAdmin())await showClassMeetings(id);else await showTeacherClassMeetings(id);break;
  case 'op-plan-form':completePlanForm(id);break;
  case 'op-student-form':packageForm(id);break;
- case 'op-class-meetings':{if(ui.isAdmin()){const result=await loadDetail('classes/'+id+'/meeting-history','Memuat pertemuan','Menyiapkan laporan kelas…');if(!result)return true;classMeetingRows=result.meetings;}classFilter=id;ui.go('pertemuan');break;}
+ case 'op-class-meetings':{if(!ui.isAdmin()){await showTeacherClassMeetings(id);break;}const result=await loadDetail('classes/'+id+'/meeting-history','Memuat pertemuan','Menyiapkan laporan kelas…');if(!result)return true;classMeetingRows=result.meetings;classFilter=id;ui.go('pertemuan');break;}
   case 'op-clear-class':classFilter='';ui.render();break;
   case 'op-meeting-form':meetingForm(id);break;
   case 'op-meeting':await openMeeting(id);break;

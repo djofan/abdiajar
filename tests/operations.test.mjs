@@ -66,13 +66,15 @@ test('Teacher attendance list shows only attendance even when a prior report exi
  assert.doesNotMatch(html,/Tulis laporan|Perbarui laporan|Laporan terbit|Materi lama|Nilai evaluasi|data-action="op-lesson"/);
 });
 
-test('Teacher class list and details exclude classes assigned to another teacher',async()=>{
+test('Teacher class list ends at a read-only meeting list for its own class',async()=>{
  const d=data();d.user.role='teacher';d.user.id='teacher-a';d.school.classes=[{...d.school.classes[0],id:'own',name:'Kelas Saya',teacher_id:'teacher-a'},{...d.school.classes[0],id:'other',name:'Kelas Pengajar Lain',teacher_id:'teacher-b'}];
  d.school.upcoming=[{id:'own-meeting',teacher_id:'teacher-a',class_id:'own',class_name:'Kelas Saya',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other-meeting',teacher_id:'teacher-b',class_id:'other',class_name:'Kelas Pengajar Lain',date:'2099-01-01',time:'12:00',duration:60,participants:1,kind:'private',status:'scheduled'}];
- const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');assert.match(html,/Kelas Saya/);assert.doesNotMatch(html,/Kelas Pengajar Lain/);
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:[{id:'own-meeting',class_id:'own',date:'2099-01-01',time:'10:00',duration:60,status:'scheduled',teacher_name:'Pengajar A'}]})});let html=page.run('ops.coursesPage()');assert.match(html,/Kelas Saya/);assert.doesNotMatch(html,/Kelas Pengajar Lain/);
  await page.event('op-class','other');assert.equal(page.nodes.get('#modal-root')?.innerHTML||'','');
- await page.event('op-class-schedule','other');assert.doesNotMatch(page.run('ops.meetingsPage()'),/Pilihan kelas|Kelas Pengajar Lain/);
- assert.match(page.run('ops.meetingsPage()'),/Kelas Saya/);
+ await page.event('op-class-schedule','other');assert.equal(page.nodes.get('#modal-root')?.innerHTML||'','');
+ await page.event('op-class','own');await page.event('op-class-schedule','own');html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/1 Januari 2099/);assert.doesNotMatch(html,/Buka absensi|data-action="op-meeting"|Edit jadwal|Atur pengajar|Atur jadwal/);
+ assert.equal(page.location.hash,'#ringkasan');
 });
 
 test('Student account choices exclude accounts already linked to another active pupil',()=>{
