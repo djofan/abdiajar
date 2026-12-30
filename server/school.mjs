@@ -247,6 +247,15 @@ export async function schoolRoute({db,m,url,method,parts,b}){
  }
  if(resource==='teaching-attendance'&&method==='PATCH'){
   admin(m);const a=await one(db,'SELECT * FROM teaching_attendance WHERE id=?',[id]);if(!a)fail(404,'Absensi mengajar tidak ditemukan.');
+  if(b.action==='pay'){
+   if(a.status!=='approved')fail(409,'Setujui absensi mengajar sebelum mencatat pembayaran fee.');
+   if(a.revision!==revision(b))fail(409,'Data sudah berubah. Muat ulang lalu coba lagi.','conflict');
+   if(await one(db,'SELECT batch_id FROM payroll_items WHERE attendance_id=? AND voided=0',[id]))fail(409,'Fee ini sudah tercatat dalam pembayaran atau rekap.');
+   const paidOn=validDate(b.paidOn);if(paidOn>today())fail(400,'Tanggal pembayaran tidak boleh di masa depan.');
+   const method=choice(b.method,['Transfer bank','Tunai','Dompet digital'],'Metode'),reference=text(b.reference||'','Referensi pembayaran fee',200),batchId=key(b),meeting=await one(db,'SELECT date FROM class_meetings WHERE id=?',[a.meeting_id]);
+   const commands=[statement(db,"INSERT INTO payroll_batches(id,teacher_id,period_start,period_end,due,total,status,paid_on,paid_at,method,reference,note,created_by,created_at) SELECT ?,teacher_id,?,?,?,fee_rate,'draft',?,?,?,?,?, ?,? FROM teaching_attendance WHERE id=? AND revision=? AND status='approved' AND NOT EXISTS(SELECT 1 FROM payroll_items WHERE attendance_id=? AND voided=0)",[batchId,meeting.date,meeting.date,paidOn,paidOn,stamp(),method,reference,'Pembayaran langsung per absensi',m.id,stamp(),id,a.revision,id]),statement(db,'INSERT INTO payroll_items(batch_id,attendance_id,fee_rate) SELECT ?,id,fee_rate FROM teaching_attendance WHERE id=? AND revision=? AND status=\'approved\'',[batchId,id,a.revision]),statement(db,"UPDATE payroll_batches SET status='paid' WHERE id=? AND EXISTS(SELECT 1 FROM payroll_items WHERE batch_id=?)",[batchId,batchId]),audit(db,m,'teaching.pay',id,'Pembayaran fee per absensi mengajar dicatat oleh admin.')];
+   const results=await db.batch(commands);if(!results[0].meta?.changes||!results[1].meta?.changes||!results[2].meta?.changes)fail(409,'Fee gagal dicatat. Muat ulang lalu coba lagi.','conflict');return {ok:true,id};
+  }
   if(await one(db,'SELECT batch_id FROM payroll_items WHERE attendance_id=? AND voided=0',[id]))fail(409,'Fee sudah masuk rekap pembayaran. Batalkan rekap draf terlebih dahulu.');
   const status=choice(b.action,['approve','reject'],'Tindakan')==='approve'?'approved':'rejected',note=text(b.note||'','Catatan pemeriksaan',1000,status==='rejected');
   return guarded(db,m,"UPDATE teaching_attendance SET status=?,review_note=?,reviewed_by=?,reviewed_at=?,revision=revision+1 WHERE id=? AND revision=? AND status IN ('pending','approved') AND NOT EXISTS(SELECT 1 FROM payroll_items WHERE attendance_id=? AND voided=0)",[status,note,m.id,stamp(),id,revision(b),id],'teaching.review',id,status==='approved'?'Absensi mengajar disetujui untuk perhitungan fee.':'Absensi mengajar dikembalikan kepada pengajar.');
