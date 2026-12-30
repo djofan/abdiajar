@@ -215,9 +215,17 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  assert.match(html,/data-action="op-attendance"/);assert.doesNotMatch(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
 });
 
-test('Teacher opens subject materials from an assigned meeting without needing the class list',async()=>{
+test('Assigned meeting keeps the attendance list focused on pupils',async()=>{
  const d=data();d.user.role='teacher';d.user.id='tutor';d.school.classes=[];d.materials=[{id:'pecahan',title:'Pecahan jadi mudah',subject:'Matematika',type:'Ringkasan',mins:8,content:'Pecahan 1/2'}];const view={meeting:{id:'meeting',class_id:'group',course_id:'math',class_name:'Kelas Matematika',status:'scheduled',date:'2099-01-01',time:'10:00',duration:60,teacher_id:'tutor',teacher_name:'Tutor',fee_rate:50000},roster:[],attendance:null};
- const page=portalFixture({data:d,fetch:async()=>Response.json(view)});assert.equal(page.run('navItems().some(x=>x[0]==="materi")'),false);await page.event('op-meeting','meeting');let html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Materi belajar/);assert.match(html,/Pecahan jadi mudah/);assert.match(html,/data-action="material" data-id="pecahan"/);await page.event('material','pecahan');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Pecahan 1\/2/);
+ const page=portalFixture({data:d,fetch:async()=>Response.json(view)});assert.equal(page.run('navItems().some(x=>x[0]==="materi")'),false);await page.event('op-meeting','meeting');const html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Absensi siswa/);assert.doesNotMatch(html,/Materi belajar|Pecahan jadi mudah|Batalkan pertemuan/);
+});
+
+test('Teacher roster uses edit pencil for recorded attendance and fill action for missing attendance',async()=>{
+ const d=data();d.user.role='teacher';d.user.id='tutor';const view={meeting:{id:'meeting',class_id:'group',class_name:'Kelas IPA',status:'scheduled',date:'2020-01-01',time:'10:00',duration:60,teacher_id:'tutor',teacher_name:'Budi',fee_rate:100000},roster:[{id:'recorded',student_name:'Rara',attendance:'present',status:'scheduled',report_score:null},{id:'missing',student_name:'Lina',attendance:'unrecorded',status:'scheduled',report_score:null}],attendance:null};
+ const page=portalFixture({data:d,fetch:async()=>Response.json(view)});await page.event('op-meeting','meeting');let html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/aria-label="Edit absensi Rara"/);assert.match(html,/data-id="missing"[^>]*>Isi absen/);assert.match(html,/Kirim absen/);
+ assert.doesNotMatch(html,/Materi belajar|Batalkan pertemuan|Tulis laporan/);
+ await page.event('op-claim-form','meeting');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Kirim absensi mengajar/);assert.match(html,/Pengajuan masuk pemeriksaan admin\./);assert.doesNotMatch(html,/Ajukan absensi mengajar|Ini satu fee per pertemuan/);
 });
 
 test('Class detail opens meeting management instead of adding individual meetings or packages',async()=>{
