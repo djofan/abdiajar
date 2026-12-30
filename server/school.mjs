@@ -175,6 +175,11 @@ export async function lessonSummary(db,m,params){
 export async function schoolRoute({db,m,url,method,parts,b}){
  const [resource,id,sub]=parts;
  if(resource==='lesson-summary'&&method==='GET')return lessonSummary(db,m,url.searchParams);
+ if(resource==='attendance-meetings'&&method==='GET'){
+  if(m.role!=='teacher')fail(403,'Hanya pengajar yang dapat melihat daftar absensi ini.','forbidden');
+  const meetings=await all(db,`${meetingSelect} WHERE x.teacher_id=? ORDER BY x.date DESC,x.time DESC,x.id LIMIT 3000`,[m.id]);
+  return {meetings};
+ }
  if(!['school','courses','classes','meetings','teaching-attendance','payroll','packages'].includes(resource))return null;
  staff(m);
  if(resource==='school'&&method==='GET')return schoolData(db,m,url.searchParams);

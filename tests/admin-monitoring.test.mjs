@@ -55,3 +55,15 @@ test('Admin class history includes all dates independently of the fee period and
  assert.equal((await f.request('student','classes/'+cls+'/meeting-history')).status,403);
  assert.equal((await f.request('admin','classes/missing/meeting-history')).status,404);
 });
+
+test('Teacher attendance endpoint returns each assigned meeting once across all dates',async t=>{
+ const f=await fixture();t.after(()=>f.DB.close());
+ const cls=await f.createLegacyClass({courseId:'math',name:'Matematika Raka',teacherId:f.teacher,kind:'private',capacity:1,feeRate:60000});
+ await f.create('classes/'+cls+'/enroll',{studentId:f.student,total:4,rate:0});
+ const meeting=await f.create('classes/'+cls+'/meetings',{date:'2099-07-15',time:'10:00',duration:60,mode:'Daring'});
+ const response=await f.request('teacher','attendance-meetings');assert.equal(response.status,200);
+ assert.equal(response.data.meetings.filter(x=>x.id===meeting).length,1);
+ assert.equal((await f.request('teacher2','attendance-meetings')).data.meetings.some(x=>x.id===meeting),false);
+ assert.equal((await f.request('student','attendance-meetings')).status,403);
+ assert.equal((await f.request('admin','attendance-meetings')).status,403);
+});

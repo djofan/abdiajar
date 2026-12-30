@@ -1,6 +1,6 @@
-let ui,period=null,classFilter='',classMeetingRows=[],classMeetingId='',feeTeacherId='',paymentFilter='Semua',meetingView=null,summaryView=null,payrollView=null,includeArchived=false,showPaused=false;
+let ui,period=null,classFilter='',classMeetingRows=[],classMeetingId='',feeTeacherId='',paymentFilter='Semua',meetingView=null,summaryView=null,payrollView=null,includeArchived=false,showPaused=false,teacherAttendanceRows=null,teacherAttendanceLoading=false,teacherAttendanceError='';
 export function configureOperations(context){ui=context;resetOperations();}
-export function resetOperations(){period=null;classFilter='';classMeetingRows=[];classMeetingId='';feeTeacherId='';paymentFilter='Semua';meetingView=null;summaryView=null;payrollView=null;includeArchived=false;showPaused=false;}
+export function resetOperations(){period=null;classFilter='';classMeetingRows=[];classMeetingId='';feeTeacherId='';paymentFilter='Semua';meetingView=null;summaryView=null;payrollView=null;includeArchived=false;showPaused=false;teacherAttendanceRows=null;teacherAttendanceLoading=false;teacherAttendanceError='';}
 const data=()=>ui.data(),school=()=>data().school||{classes:[],packages:[],meetings:[],upcoming:[],attendance:[],batches:[],invoices:[],lowPackages:[],summary:{}};
 const esc=v=>ui.esc(v),money=v=>ui.rupiah(Number(v)||0),btn=(...args)=>ui.button(...args),badge=(...args)=>ui.pill(...args),note=(...args)=>ui.notice(...args);
 const kind=c=>c.kind==='group'?'Grup':'Privat';
@@ -52,7 +52,7 @@ export function handleChange(event){
  const target=event.target,f=target.closest('form[data-form]');if(!f)return false;
  if(f.dataset?.form==='op-attendance-class'&&target.name==='classId'){
   const ownClasses=school().classes.filter(c=>c.teacher_id===data().user.id).map(c=>c.id);
-  const backupClasses=[...school().upcoming,...school().meetings].filter(x=>x.teacher_id===data().user.id).map(x=>x.class_id);
+  const backupClasses=(teacherAttendanceRows||[]).map(x=>x.class_id);
   classFilter=target.value&&[...ownClasses,...backupClasses].includes(target.value)?target.value:'';
   ui.render();return true;
  }
@@ -123,17 +123,25 @@ function adminClassAttendance(manage=false){
  `${manage&&ui.isAdmin()&&c.meeting_total>classMeetingRows.length?`<div class="ops-plan-toolbar">${btn('Lengkapi jadwal kelas','op-plan-form',c.id)}</div>`:''}<section class="panel ops-meeting-info"><p>${esc(c.course_name)} · ${kind(c)} · ${esc(c.teacher_name||'Belum ada pengajar')} · ${school().packages.filter(e=>e.class_id===c.id&&e.status==='active'&&!e.closed_at).length} siswa</p>${manage?'<p>Ubah jadwal atau pengajar pada pertemuan yang belum berlangsung.</p>':''}</section><h2 class="ops-section-title">Semua pertemuan (${classMeetingRows.length})</h2><div class="ops-meeting-grid">${meetingCards(meetingsNearest(classMeetingRows),manage)}</div>`;
 }
 export function classSchedulesPage(){return adminClassAttendance(true);}
+function loadTeacherAttendance(){
+ if(teacherAttendanceLoading)return;
+ teacherAttendanceLoading=true;teacherAttendanceError='';const userId=data().user.id;
+ ui.api('attendance-meetings').then(result=>{if(data()?.user?.id===userId)teacherAttendanceRows=result.meetings;}).catch(error=>{if(data()?.user?.id===userId)teacherAttendanceError=error.message;}).finally(()=>{teacherAttendanceLoading=false;if(data()?.user?.id===userId)ui.render();});
+}
 export function meetingsPage(){
  if(ui.isAdmin())return adminClassAttendance();
- const s=school(),own=x=>x.teacher_id===data().user.id,upcoming=s.upcoming.filter(x=>own(x)&&x.class_id===classFilter),history=s.meetings.filter(x=>own(x)&&x.class_id===classFilter);
+ const heading=ui.intro('Absensi siswa','Pilih kelas untuk melihat dan mengisi absensi pertemuannya.');
+ if(!teacherAttendanceRows&&!teacherAttendanceError){loadTeacherAttendance();return heading+'<section class="panel" role="status">Memuat kelas dan pertemuan…</section>';}
+ if(teacherAttendanceError)return heading+`<section class="panel"><p role="alert">${esc(teacherAttendanceError)}</p>${btn('Coba lagi','op-retry-attendance','','secondary')}</section>`;
+ const s=school(),own=x=>x.teacher_id===data().user.id,rows=teacherAttendanceRows.filter(x=>own(x)&&x.class_id===classFilter);
  const choices=new Map(s.classes.filter(c=>c.teacher_id===data().user.id).map(c=>[c.id,c.name]));
- for(const x of [...s.upcoming,...s.meetings])if(own(x)&&x.class_id&&!choices.has(x.class_id))choices.set(x.class_id,x.class_name||'Kelas pengganti');
+ for(const x of teacherAttendanceRows)if(own(x)&&x.class_id&&!choices.has(x.class_id))choices.set(x.class_id,x.class_name||'Kelas pengganti');
  const selected=choices.has(classFilter)?classFilter:'';
- return ui.intro('Absensi siswa','Pilih kelas untuk melihat dan mengisi absensi pertemuannya.')+
+ return heading+
  `<section class="panel ops-attendance-class-picker">${ui.form('op-attendance-class',ui.select('Pilih kelas','classId',[['','Pilih kelas…'],...[...choices].map(([id,name])=>[id,name])],selected))}</section>`+
  (!selected?'':
  `<details class="ops-guide"><summary>Cara mencatat absensi</summary><p>Buka pertemuan yang Anda ajar, catat kehadiran seluruh siswa, lalu absen mengajar agar fee dapat diperiksa admin.</p></details>
- <h2 class="ops-section-title">Pertemuan mendatang</h2><div class="ops-meeting-grid">${meetingCards(upcoming)}</div>${periodForm()}<h2 class="ops-section-title">Riwayat pada periode terpilih</h2><div class="ops-meeting-grid">${meetingCards(history)}</div>`);
+ <h2 class="ops-section-title">Semua pertemuan (${rows.length})</h2><div class="ops-meeting-grid">${meetingCards(meetingsNearest(rows))}</div>`);
 }
 
 export function feesPage(){
@@ -257,6 +265,7 @@ export async function handleClick(action,id){
  case 'op-student-form':packageForm(id);break;
  case 'op-class-meetings':{if(!ui.isAdmin()){await showTeacherClassMeetings(id);break;}const result=await loadDetail('classes/'+id+'/meeting-history','Memuat pertemuan','Menyiapkan laporan kelas…');if(!result)return true;classMeetingRows=result.meetings;classFilter=id;ui.go('pertemuan');break;}
   case 'op-clear-class':classFilter='';ui.render();break;
+  case 'op-retry-attendance':teacherAttendanceRows=null;teacherAttendanceError='';ui.render();break;
   case 'op-meeting-form':meetingForm(id);break;
   case 'op-meeting':await openMeeting(id);break;
   case 'op-edit-meeting':meetingForm(meetingView.meeting.class_id,meetingView.meeting);break;
@@ -296,9 +305,9 @@ export async function submit({kind,id,rev,command,v,num,values}){
  else if(kind==='op-package-edit'){await ui.write('packages/'+id,{total:num('total'),rate:num('rate'),revision:rev},'PATCH','Paket diperbarui. Tagihan lama tetap.');}
  else if(kind==='op-meeting'){const classId=id?meetingView?.meeting.class_id:v('classId');await ui.write(id?'meetings/'+id:'classes/'+classId+'/meetings',{id:command,action:'edit',date:v('date'),time:v('time'),duration:num('duration'),mode:v('mode'),meeting:v('meeting'),location:v('location'),note:v('note'),revision:rev},id?'PATCH':'POST','Pertemuan kelas tersimpan.');if(id&&ui.isAdmin()&&classId)await showClassMeetings(classId);}
  else if(kind==='op-assign-teacher'){const classId=meetingView.meeting.class_id;await ui.write('meetings/'+id,{action:'assign-teacher',teacherId:v('teacherId'),feeRate:num('feeRate'),reason:v('reason'),revision:rev},'PATCH','Pengajar dan fee pertemuan diperbarui.');if(ui.isAdmin())await showClassMeetings(classId);else await openMeeting(id);}
- else if(kind==='op-attendance'){const meetingId=meetingView.meeting.id;await ui.write('sessions/'+id,{action:'attendance',attendance:v('attendance'),attendanceNote:v('attendanceNote'),revision:rev},'PATCH','Absensi siswa tersimpan.');await openMeeting(meetingId);}
+ else if(kind==='op-attendance'){const meetingId=meetingView.meeting.id;await ui.write('sessions/'+id,{action:'attendance',attendance:v('attendance'),attendanceNote:v('attendanceNote'),revision:rev},'PATCH','Absensi siswa tersimpan.');teacherAttendanceRows=null;await openMeeting(meetingId);}
  else if(kind==='op-lesson'){const s=meetingView.roster.find(s=>s.id===id),meetingId=meetingView.meeting.id;await ui.write('sessions/'+id,{action:s.status==='done'?'journal':'complete',attendance:v('attendance'),topic:v('topic'),progress:v('progress'),homework:v('homework'),nextPlan:v('nextPlan'),score:v('score')===''?null:num('score'),revision:rev},'PATCH','Laporan belajar tersimpan.');await openMeeting(meetingId);}
- else if(kind==='op-claim'){await ui.write('meetings/'+id+'/teaching-attendance',{id:command,confirmed:v('confirmed')==='yes',meetingRevision:num('meetingRevision'),revision:rev,note:v('note')},'POST','Absensi mengajar diajukan. Fee menunggu pemeriksaan admin.');await openMeeting(id);}
+ else if(kind==='op-claim'){await ui.write('meetings/'+id+'/teaching-attendance',{id:command,confirmed:v('confirmed')==='yes',meetingRevision:num('meetingRevision'),revision:rev,note:v('note')},'POST','Absensi mengajar diajukan. Fee menunggu pemeriksaan admin.');teacherAttendanceRows=null;await openMeeting(id);}
  else if(kind==='op-review'){await ui.write('teaching-attendance/'+id,{action:v('action'),note:v('note'),revision:rev},'PATCH','Pemeriksaan absensi mengajar tersimpan.');}
  else if(kind==='op-payroll'){const response=await ui.write('payroll',{id:command,teacherId:v('teacherId'),from:v('from'),to:v('to'),due:v('due')},'POST','Rekap fee dibuat.');await openPayroll(response.id);}
  else if(kind==='op-payroll-pay'){await ui.write('payroll/'+id,{action:'pay',paidOn:v('paidOn'),method:v('method'),reference:v('reference'),revision:rev},'PATCH','Pembayaran fee manual tercatat.');await openPayroll(id);}

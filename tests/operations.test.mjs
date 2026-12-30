@@ -35,9 +35,9 @@ test('Teacher overview uses all own assignments rather than the selected pupil',
  assert.match(html,/Ringkasan mengajar/);assert.match(html,/Kelas saya/);assert.doesNotMatch(html,/Kelas guru lain|Belajar dengan nyaman/);
 });
 
-test('Teacher absences list only meetings assigned to that teacher, including backups',()=>{
+test('Teacher absences list only meetings assigned to that teacher, including backups',async()=>{
  const d=data();d.user.role='teacher';d.school.upcoming=[{id:'own',class_id:'own-class',teacher_id:d.user.id,class_name:'Kelas sendiri',date:'2099-01-01',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'backup',class_id:'backup-class',teacher_id:d.user.id,scheduled_teacher_id:'other',class_name:'Kelas pengganti',date:'2099-01-02',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'},{id:'other',class_id:'other-class',teacher_id:'other',class_name:'Kelas tutor lain',date:'2099-01-03',time:'10:00',duration:60,participants:1,kind:'private',status:'scheduled'}];
- const page=portalFixture({data:d});let html=page.run('ops.meetingsPage()');assert.match(html,/Pilih kelas/);assert.match(html,/Kelas sendiri/);assert.match(html,/Kelas pengganti/);assert.doesNotMatch(html,/Kelas tutor lain|Pertemuan mendatang|Laporan harian/);
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:d.school.upcoming.filter(x=>x.teacher_id===d.user.id)})});assert.match(page.run('ops.meetingsPage()'),/Memuat kelas dan pertemuan/);await new Promise(resolve=>setImmediate(resolve));let html=page.run('ops.meetingsPage()');assert.match(html,/Pilih kelas/);assert.match(html,/Kelas sendiri/);assert.match(html,/Kelas pengganti/);assert.doesNotMatch(html,/Kelas tutor lain|Pertemuan mendatang|Laporan harian/);
  page.context.classEvent={target:{name:'classId',value:'backup-class',closest:()=>({dataset:{form:'op-attendance-class'}})}};
  page.run('ops.handleChange(classEvent)');html=page.run('ops.meetingsPage()');assert.match(html,/Kelas pengganti/);assert.match(html,/Pengajar pengganti/);assert.doesNotMatch(html,/data-id="own"|data-id="other"/);
  page.context.classEvent.target.value='';page.run('ops.handleChange(classEvent)');assert.doesNotMatch(page.run('ops.meetingsPage()'),/Pertemuan mendatang/);
@@ -238,11 +238,12 @@ test('Class detail opens meeting management instead of adding individual meeting
  assert.match(html,/data-action="op-class-schedule"/);assert.doesNotMatch(html,/Tambah pertemuan|Tambah paket siswa|Paket dan sisa sesi siswa|Ubah paket/);
 });
 
-test('Teacher monitoring shows meetings and period only after choosing a class',()=>{
- const d=data();d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id;const page=portalFixture({data:d});let html=page.run('ops.meetingsPage()');
+test('Teacher monitoring shows a single class list without a period selector',async()=>{
+ const d=data();d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id;d.school.meetings=[{id:'same-meeting',class_id:'group',class_name:'Grup A',teacher_id:d.user.id,date:'2026-11-30',time:'13:00',duration:60,participants:1,status:'scheduled'}];d.school.upcoming=[d.school.meetings[0]];
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meetings:d.school.meetings})});page.run('ops.meetingsPage()');await new Promise(resolve=>setImmediate(resolve));let html=page.run('ops.meetingsPage()');
  assert.doesNotMatch(html,/Pertemuan mendatang|Tampilkan periode/);
  page.context.classEvent={target:{name:'classId',value:'group',closest:()=>({dataset:{form:'op-attendance-class'}})}};page.run('ops.handleChange(classEvent)');html=page.run('ops.meetingsPage()');
- assert.match(html,/Pertemuan mendatang/);assert.match(html,/Tampilkan periode/);assert.match(html,/Riwayat pada periode terpilih/);
+ assert.match(html,/Semua pertemuan \(1\)/);assert.equal((html.match(/data-id="same-meeting"/g)||[]).length,1);assert.doesNotMatch(html,/Tampilkan periode|Riwayat pada periode|Pertemuan mendatang/);
 });
 
 test('Fee period button shows loading until the selected period is loaded',async()=>{
