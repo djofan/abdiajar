@@ -58,13 +58,12 @@ test('Cancelling a teaching attendance form returns to the attendance list',asyn
  assert.equal(page.location.hash,'#pertemuan');assert.equal(page.nodes.get('#modal-root').innerHTML,'');
 });
 
-test('A completed attendance can still receive its optional report later',async()=>{
+test('Teacher attendance list shows only attendance even when a prior report exists',async()=>{
  const d=data();d.user.role='teacher';const meeting={id:'own',class_id:'group',class_name:'Grup A',teacher_id:d.user.id,date:'2020-01-01',time:'10:00',duration:60,status:'done',fee_rate:60000};
- const page=portalFixture({data:d,fetch:async()=>Response.json({meeting,roster:[{id:'lesson',student_name:'Adam',attendance:'present',status:'done',closed_at:'2020-01-01T04:00:00Z',report_at:null,report_score:null,revision:2}],attendance:null})});
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meeting,roster:[{id:'lesson',student_name:'Adam',attendance:'present',status:'done',closed_at:'2020-01-01T04:00:00Z',report_at:'2020-01-01T04:00:00Z',report_topic:'Materi lama',report_score:80,revision:2}],attendance:null})});
  await page.event('op-meeting','own');let html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Tulis laporan/);assert.doesNotMatch(html,/Laporan terbit/);
- await page.event('op-lesson','lesson');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Terbitkan laporan/);
+ assert.match(html,/Absensi siswa|Pertemuan ditutup/);
+ assert.doesNotMatch(html,/Tulis laporan|Perbarui laporan|Laporan terbit|Materi lama|Nilai evaluasi|data-action="op-lesson"/);
 });
 
 test('Teacher class list and details exclude classes assigned to another teacher',async()=>{
@@ -105,7 +104,7 @@ test('Meeting and report details show loading while the server responds',async()
  assert.match(page.nodes.get('#modal-root').innerHTML,/Menyiapkan laporan kelas/);
  finish(Response.json({meetings:[]}));await loading;
  const detail=page.event('op-meeting','meeting');
- assert.match(page.nodes.get('#modal-root').innerHTML,/Menyiapkan absensi dan laporan/);
+ assert.match(page.nodes.get('#modal-root').innerHTML,/Menyiapkan absensi siswa/);
  await detail;
 });
 
@@ -213,7 +212,7 @@ test('Admin can assign a backup with its own meeting fee; primary tutor cannot r
  page.run("d.user.role='teacher';d.user.id='primary'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
  assert.doesNotMatch(html,/data-action="op-attendance"|data-action="op-lesson"|data-action="op-claim-form"|data-action="op-assign-teacher-form"/);
  page.run("d.user.id='backup'");await page.event('op-meeting','backup-meeting');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/data-action="op-attendance"/);assert.match(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
+ assert.match(html,/data-action="op-attendance"/);assert.doesNotMatch(html,/data-action="op-lesson"/);assert.match(html,/data-action="op-claim-form"/);assert.doesNotMatch(html,/data-action="op-assign-teacher-form"/);
 });
 
 test('Teacher opens subject materials from an assigned meeting without needing the class list',async()=>{
