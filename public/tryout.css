@@ -60,7 +60,20 @@
 .review-passage{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
 .review-question .question-image{max-height:300px}
 .review-question h3{white-space:pre-wrap;overflow-wrap:anywhere}
+.teacher-progress-class{margin-top:20px}
+.teacher-progress-class .section-head p{margin:5px 0 0;color:#667793}
+.teacher-progress-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.teacher-progress-grid h3{font-size:16px;margin:4px 0 14px}
+.teacher-progress-list,.teacher-tryout-result{border:1px solid #e3eaf5;border-radius:14px;overflow:hidden;margin-bottom:14px}
+.teacher-progress-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-top:1px solid #edf1f8;font-size:13px}
+.teacher-progress-row:first-child{border-top:0}
+.teacher-progress-row strong{color:#19335f}
+.teacher-progress-row span{color:#60728e;text-align:right}
+.teacher-tryout-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;background:#f5f7fe;color:#19335f}
 @media(max-width:800px){
+ .teacher-progress-grid{grid-template-columns:1fr;gap:18px}
+ .teacher-progress-row{align-items:flex-start;flex-direction:column;gap:4px}
+ .teacher-progress-row span{text-align:left}
  .tryout-editor-grid{grid-template-columns:1fr}
  .tryout-editor-settings,.tryout-question-editor{padding:18px;border-radius:14px}
  .tryout-option-row{grid-template-columns:1fr 34px}

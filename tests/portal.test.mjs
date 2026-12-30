@@ -33,6 +33,18 @@ test('Every role shows the Abdiajar logo and staff pupil selection stays in page
  }
 });
 
+test('Perkembangan pengajar menampilkan absensi dan hasil tiap tryout tanpa nilai gabungan',()=>{
+ const data=exampleData();data.user.role='teacher';
+ const page=portalFixture({data,hash:'#perkembangan'});
+ page.run(`teacherProgressData={classes:[{id:'kelas-1',name:'IPA SD',kind:'group',status:'active'}],students:[{class_id:'kelas-1',student_id:'s-1',student_name:'Adam'}],attendance:[{class_id:'kelas-1',student_id:'s-1',attendance:'present',total:2},{class_id:'kelas-1',student_id:'s-1',attendance:'sick',total:1}],tryouts:[{id:'t-1',class_id:'kelas-1',title:'Tryout Pecahan'},{id:'t-2',class_id:'kelas-1',title:'Tryout Geometri'}],results:[{tryout_id:'t-1',student_name:'Adam',score:80,submitted:Date.parse('2026-12-01T08:00:00Z')},{tryout_id:'t-2',student_name:'Adam',score:60,submitted:Date.parse('2026-12-15T08:00:00Z')}]}`);
+ const html=page.run('progress()');
+ assert.match(html,/Tryout Pecahan/);assert.match(html,/Tryout Geometri/);
+ assert.match(html,/Nilai 80 \/ 100/);assert.match(html,/Nilai 60 \/ 100/);
+ assert.match(html,/2 hadir\/terlambat · 1 izin\/sakit\/tidak hadir/);
+ assert.doesNotMatch(html,/Perkembangan nilai|Progres pertemuan|Jurnal dari pengajar|Matematika<\/button>/);
+ assert.equal(page.run('studentPicker()'),'');
+});
+
 test('Account access list filters admin, teacher and student roles',async()=>{
  const data=exampleData();data.user.role='admin';data.members=[{id:'admin',name:'Admin Abdiajar',loginId:'admin',role:'admin',active:1,connected:1},{id:'teacher',name:'Siti Aminah',loginId:'siti',role:'teacher',active:1,connected:1},{id:'student',name:'Raka Pratama',loginId:'raka',role:'student',active:1,connected:1}];
  const page=portalFixture({data,hash:'#akses'});

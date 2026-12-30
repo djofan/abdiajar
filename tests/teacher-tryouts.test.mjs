@@ -42,6 +42,39 @@ test('Pengajar menerbitkan tryout hanya untuk kelasnya dan siswa kelas tersebut 
  assert.equal((await f.request('student','results/'+attempt.id)).status,200);
 });
 
+test('Perkembangan pengajar memisahkan hasil tiap tryout dan membatasi kelas miliknya',async t=>{
+ const f=await fixture();t.after(()=>f.DB.close());
+ const own=await f.createLegacyClass({courseId:'math',teacherId:f.teacher,name:'Kelas Raka'});
+ const teacher2=f.DB.db.prepare('SELECT id FROM members WHERE email=?').get(identity.teacher2[1]).id;
+ const other=await f.createLegacyClass({courseId:'math',teacherId:teacher2,name:'Kelas Aisyah'});
+ f.DB.db.prepare('UPDATE enrollments SET class_id=? WHERE id=?').run(own,f.enrollment);
+ f.DB.db.prepare('UPDATE enrollments SET class_id=? WHERE id=?').run(other,f.otherEnrollment);
+ const ids=[];
+ for(const title of ['Tryout Pecahan','Tryout Geometri']){
+  const created=await f.request('teacher','tryouts','POST',{classId:own,title,duration:30,questions});
+  assert.equal(created.status,200,JSON.stringify(created.data));ids.push(created.data.id);
+ }
+ for(const [index,id] of ids.entries()){
+  const started=await f.request('student','attempts','POST',{studentId:f.student,type:'tryout:'+id});
+  assert.equal(started.status,200);
+  const attempt=started.data.attempt;
+  if(index===0)assert.equal((await f.request('student','attempts/'+attempt.id,'PATCH',{answers:{0:[1]},flags:[],current:0,revision:0})).status,200);
+  const submitted=await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:index===0?1:0});
+  assert.equal(submitted.status,200,JSON.stringify(submitted.data));
+ }
+ const progress=await f.request('teacher','teacher-progress');
+ assert.equal(progress.status,200,JSON.stringify(progress.data));
+ assert.ok(progress.data.classes.some(c=>c.name==='Kelas Raka'));
+ assert.ok(progress.data.classes.every(c=>c.name!=='Kelas Aisyah'));
+ assert.deepEqual(new Set(progress.data.tryouts.map(x=>x.title)),new Set(['Tryout Pecahan','Tryout Geometri']));
+ assert.equal(progress.data.results.length,2);
+ assert.deepEqual(new Set(progress.data.results.map(x=>x.tryout_id)),new Set(ids));
+ assert.deepEqual(new Set(progress.data.results.map(x=>x.score)),new Set([0,100]));
+ assert.equal((await f.request('teacher2','teacher-progress')).data.results.length,0);
+ assert.equal((await f.request('student','teacher-progress')).status,403);
+ assert.equal((await f.request('admin','teacher-progress')).status,403);
+});
+
 test('Tryout mendukung bacaan, gambar, benar salah, dan beberapa kunci jawaban',async t=>{
  const f=await fixture();t.after(()=>f.DB.close());
  const own=await f.createLegacyClass({courseId:'math',teacherId:f.teacher,name:'Matematika Raka'});
