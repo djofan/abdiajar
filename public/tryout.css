@@ -1,4 +1,4 @@
-.tryout-editor{max-width:1040px;margin:0 auto 48px;display:grid;gap:22px}
+.tryout-editor{width:100%;min-width:0;max-width:1040px;margin:0 auto 48px;display:grid;gap:22px}
 .tryout-editor-settings,.tryout-question-editor{background:#fff;border:1px solid #e1e8f4;border-radius:18px;padding:26px;box-shadow:0 4px 20px #20386708}
 .tryout-editor-settings h2{font-size:20px;margin:0 0 20px}
 .tryout-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -28,6 +28,20 @@
 .tryout-remove-option{border:0;background:#eef2fa;color:#50658c;border-radius:8px;width:34px;height:34px;font-size:20px;cursor:pointer}
 .tryout-editor-actions{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
 .tryout-editor-actions .form-error{width:100%}
+@media(max-width:800px){
+ .tryout-editor,.tryout-editor-questions,.tryout-editor-settings,.tryout-question-editor,.tryout-editor-grid,.tryout-option-list,.tryout-option-row{min-width:0;max-width:100%}
+ .tryout-editor{gap:16px;margin-bottom:28px}
+ .tryout-editor-questions,.tryout-question-editor{gap:16px}
+ .tryout-editor-head,.tryout-options-head{align-items:flex-start;flex-wrap:wrap}
+ .tryout-editor-head>div,.tryout-options-head>div{min-width:0;flex:1 1 180px}
+ .tryout-editor-head .btn,.tryout-options-head .btn{flex:0 0 auto;max-width:100%;white-space:normal}
+ .tryout-question-editor .form-field,.tryout-editor-settings .form-field{min-width:0;max-width:100%}
+ .tryout-question-editor .form-field input,.tryout-question-editor .form-field select,.tryout-question-editor .form-field textarea,.tryout-editor-settings .form-field input,.tryout-editor-settings .form-field select{min-width:0;max-width:100%;width:100%}
+ .tryout-image-field{min-width:0}
+ .tryout-image-field input[type=file]{display:block;min-width:0;width:100%;overflow:hidden;font-size:13px}
+ .tryout-image-field input[type=file]::file-selector-button{max-width:100%;margin-right:8px;padding:8px;border:1px solid #cbd7ed;border-radius:8px;background:#fff;color:#3159d5}
+ .tryout-image-preview img{width:auto;max-width:100%}
+}
 .exam-shell{background:#f2f6fd}
 .exam-header{background:#2147a8;border-bottom:0;color:#fff}
 .exam-header-info small{color:#d5e3ff}
@@ -88,4 +102,11 @@
  .question-info .question-passage{font-size:13px;max-height:280px}
  .question-image{max-height:260px}
  .exam-matrix-row{grid-template-columns:1fr;gap:8px}
+}
+@media(max-width:480px){
+ .tryout-editor-settings,.tryout-question-editor{padding:15px}
+ .tryout-editor-head h3{font-size:17px}
+ .tryout-option-row{gap:8px;padding:9px;grid-template-columns:minmax(0,1fr) 34px}
+ .tryout-option-row textarea{min-width:0}
+ .tryout-editor-actions{gap:10px}
 }
