@@ -2,6 +2,7 @@ import {icon} from './icons.js';
 import {authView,passwordField} from './auth-ui.js';
 import {mountPwa,installApp} from './pwa.js';
 import * as ops from './operations.js';
+import {loadExampleTryout} from './tryout-sample.js';
 let authState={mode:'login',token:'',info:null};
 const $=(s,root=document)=>root.querySelector(s),$$=(s,root=document)=>[...root.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -178,6 +179,12 @@ function tryoutForm(){
  tryoutDraft={classId:classes[0].id,title:'',duration:45,questions:[newTryoutQuestion()]};
  go('tryout-buat');
 }
+async function tryoutExample(){
+ if(!isStaff())return;
+ const classes=(d.school?.classes||[]).filter(c=>c.status==='active');
+ if(!classes.length){toast(isAdmin()?'Belum ada kelas aktif.':'Belum ada kelas aktif yang Anda ajar.');return;}
+ await operation(async()=>{const example=await loadExampleTryout();tryoutDraft={classId:classes[0].id,...example};go('tryout-buat');});
+}
 function captureTryoutDraft(f){
  if(!tryoutDraft||!f)return;
  const values=new FormData(f),value=n=>String(values.get(n)||'');
@@ -206,7 +213,7 @@ function tryoutEditorPage(){
  `<form class="tryout-editor" data-form="teacher-tryout" data-command="${crypto.randomUUID()}"><section class="panel tryout-editor-settings"><h2>Pengaturan tryout</h2><div class="tryout-editor-grid">${select('Kelas','classId',classes.map(c=>[c.id,c.name]),tryoutDraft.classId)}${field('Judul tryout','title',tryoutDraft.title,'text','required maxlength="160" placeholder="Contoh: Latihan TKA Matematika"')}${field('Durasi (menit)','duration',tryoutDraft.duration,'number','required min="5" max="180"')}</div><p class="tryout-editor-note">Hanya siswa kelas terpilih yang dapat mengerjakan setelah tryout diterbitkan.</p></section><div class="tryout-editor-questions">${tryoutDraft.questions.map(question).join('')}</div><div class="tryout-editor-actions"><button type="button" class="btn secondary" data-action="tryout-add-question">+ Tambah soal</button><p class="form-error" role="alert" hidden></p><button type="submit" class="btn">Terbitkan tryout · ${tryoutDraft.questions.length} soal</button></div></form>`;
 }
 
-function tryouts(){const catalog=d.tryouts||[];if(isStaff())return intro('Tryout kelas',isAdmin()?'Buat soal untuk kelas aktif. Hanya siswa kelas tersebut yang dapat mengerjakan.':'Buat soal untuk kelas yang Anda ajar. Hanya siswa kelas tersebut yang dapat mengerjakan.',button('Buat tryout','tryout-form'))+`<section class="panel"><div class="section-head"><h2>Tryout yang dibuat</h2></div>${catalog.length?catalog.map(t=>`<article class="lesson-record"><div><h3>${esc(t.title)}</h3><p>${esc(t.class_name)} · ${t.question_count} soal · ${t.duration} menit · ${t.submissions} hasil${isAdmin()?' · Oleh '+esc(t.creator_name||'Pengajar'):''}</p>${statusPill(t.active?'active':'paused')}</div><div>${button(t.active?'Jeda':'Terbitkan','tryout-toggle',t.id,'secondary')}</div></article>`).join(''):empty('Belum ada tryout','Tekan Buat tryout untuk menyiapkan soal kelas.','exam')}</section>`;
+function tryouts(){const catalog=d.tryouts||[];if(isStaff())return intro('Tryout kelas',isAdmin()?'Buat soal untuk kelas aktif. Hanya siswa kelas tersebut yang dapat mengerjakan.':'Buat soal untuk kelas yang Anda ajar. Hanya siswa kelas tersebut yang dapat mengerjakan.',`<div class="tryout-list-actions">${button('Buat tryout','tryout-form')}${button('Buat dari 10 soal contoh','tryout-example','','secondary')}</div>`)+`<section class="panel"><div class="section-head"><h2>Tryout yang dibuat</h2></div>${catalog.length?catalog.map(t=>`<article class="lesson-record"><div><h3>${esc(t.title)}</h3><p>${esc(t.class_name)} · ${t.question_count} soal · ${t.duration} menit · ${t.submissions} hasil${isAdmin()?' · Oleh '+esc(t.creator_name||'Pengajar'):''}</p>${statusPill(t.active?'active':'paused')}</div><div>${button(t.active?'Jeda':'Terbitkan','tryout-toggle',t.id,'secondary')}</div></article>`).join(''):empty('Belum ada tryout','Tekan Buat tryout atau muat 10 soal contoh yang bisa diedit.','exam')}</section>`;
 const available=catalog.filter(t=>t.active);return intro('Tryout untukmu','Kerjakan tryout dari pengajar kelasmu. Jawaban dan nilai tersimpan di akunmu.')+`${d.activeExam?notice(`Masih ada ${esc(examTitle(d.activeExam.type))} yang berlangsung. Waktu tetap berjalan.<br>${button('Lanjutkan tryout','resume-exam','','text-link')}`,'clock'):''}<div class="cards-two">${available.map(t=>`<article class="program-card"><div class="program-body">${pill(t.class_name,'blue')}<h3>${esc(t.title)}</h3><div class="tryout-meta"><span>${t.question_count} soal</span><span>${t.duration} menit</span></div>${student()?.active?button('Mulai tryout','start-exam','tryout:'+t.id):''}</div></article>`).join('')}</div>${!available.length?empty('Belum ada tryout','Pengajar akan menerbitkan tryout untuk kelasmu.','exam'):''}<section class="panel" style="margin-top:25px"><div class="section-head"><h2>Hasil tryout</h2></div>${d.results.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>TRYOUT</th><th>TANGGAL</th><th>NILAI</th><th>BENAR</th><th></th></tr></thead><tbody>${d.results.map(r=>`<tr><td><strong>${esc(examTitle(r.type))}</strong></td><td>${date(new Date(r.submitted).toISOString())}</td><td>${pill(r.score+' / 100',r.score>=75?'green':'amber')}</td><td>${r.correct}/${r.question_count||examCount(r.type)||'—'}</td><td>${button('Pembahasan','result',r.id,'text-link')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada hasil','Nilai muncul setelah tryout selesai.','exam')}</section>`;}
 function payments(){
  if(isAdmin()&&d.school)return ops.paymentsPage();
@@ -381,6 +388,7 @@ async function click(event){const skip=event.target.closest('.skip-link');if(ski
  if(a==='enroll-request'){confirmDialog('Ajukan program belajar?',`Ajukan ${esc(pById(id).name)} untuk ${esc(student().name)}. Admin akan menentukan pengajar, paket, dan tarif sebelum kelas aktif.`,'Kirim pengajuan','enroll-request-confirm',id);return;}
  if(a==='checkout-dialog'){const i=d.invoices.find(i=>i.id===id);confirmDialog(d.payments.production?'Lanjut ke pembayaran online?':'Coba pembayaran sandbox?',`Tagihan: <strong>${rupiah(i.amount)}</strong>. ${d.payments.production?'Anda akan membuka halaman pembayaran Midtrans. Status lunas diperiksa kembali oleh server.':'Mode uji ini tidak akan melunasi tagihan asli. Gunakan metode uji dari Midtrans.'}`,'Buka pembayaran','checkout',id);return;}
  if(a==='tryout-form'){tryoutForm();return;}
+ if(a==='tryout-example'){await tryoutExample();return;}
  if(a==='tryout-editor-back'){tryoutDraft=null;go('tryout');return;}
  if(a.startsWith('tryout-add-')||a.startsWith('tryout-remove-')){
   captureTryoutDraft(document.querySelector('form[data-form="teacher-tryout"]'));

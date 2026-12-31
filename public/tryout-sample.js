@@ -1,0 +1,28 @@
+// Original practice questions. They are loaded into the editor, never published automatically.
+export function exampleTryout(){
+ return {title:'Contoh Tryout TKA SD · 10 Soal',duration:60,questions:[
+  {type:'single',topic:'Bangun ruang',imageFile:'dadu.png',passage:'Sebuah dadu memiliki pasangan sisi berlawanan yang jumlah titiknya selalu 7. Pada gambar, sisi atas menunjukkan 4 titik.',q:'Berapa titik pada sisi bawah dadu?',o:['3','2','4','5'],a:[0],x:'Sisi bawah berlawanan dengan sisi atas. Jadi, 7 − 4 = 3.'},
+  {type:'single',topic:'Pecahan',imageFile:'kue.png',passage:'Kue dibagi menjadi 6 potong sama besar. Pada gambar, 3 potong berwarna cokelat.',q:'Berapa bagian kue yang berwarna cokelat dalam bentuk pecahan paling sederhana?',o:['1/6','1/3','1/2','2/3'],a:[2],x:'Tiga dari enam potong adalah 3/6. Setelah disederhanakan menjadi 1/2.'},
+  {type:'single',topic:'Memahami cerita',passage:'Kancil ingin menyeberangi sungai kecil untuk membawa obat bagi temannya. Hujan membuat jembatan kayu menjadi licin. Ia berhenti dan memperhatikan batu-batu di tepi sungai.\n\nKancil memilih jalan memutar yang lebih aman. Perjalanannya sedikit lebih lama, tetapi obat tetap sampai sebelum malam. Temannya berterima kasih karena Kancil tidak menyerah dan tetap berhati-hati.',q:'Mengapa Kancil memilih jalan memutar?',o:['Ia ingin bermain lebih lama.','Ia mencari jalan yang lebih aman.','Ia lupa membawa obat.','Ia menunggu hujan turun lagi.'],a:[1],x:'Jembatan licin karena hujan, sehingga Kancil memilih jalan memutar yang lebih aman.'},
+  {type:'single',topic:'KPK dan waktu',passage:'Bel sekolah berbunyi setiap 12 menit, sedangkan bel perpustakaan berbunyi setiap 18 menit. Keduanya berbunyi bersama pada pukul 08.00.',q:'Pada pukul berapa kedua bel berbunyi bersama lagi?',o:['08.24','08.30','08.36','08.48'],a:[2],x:'KPK dari 12 dan 18 adalah 36 menit. Jadi kedua bel berbunyi bersama lagi pukul 08.36.'},
+  {type:'matrix',topic:'Membaca diagram batang',imageFile:'air.png',passage:'Diagram menunjukkan pemakaian air keluarga selama lima bulan. Satuan pada diagram adalah meter kubik (m³).',q:'Tentukan Benar atau Salah untuk setiap pernyataan berikut.',o:['Pemakaian air bulan Mei paling tinggi.','Pemakaian air bulan Februari lebih tinggi daripada April.','Jumlah pemakaian Januari dan Maret adalah 38 m³.'],a:[0,1,0],x:'Mei 22 m³ adalah yang tertinggi. Februari 14 m³ lebih rendah daripada April 16 m³. Januari 18 m³ ditambah Maret 20 m³ sama dengan 38 m³.'},
+  {type:'single',topic:'Makna puisi',passage:'Jendela Pagi\n\nCahaya pagi menyapa buku,\nlangkah kecil menuju ilmu.\nDi ruang kelas kami bertanya,\nmenemukan jalan bersama-sama.\n\nSaat sulit datang menghadang,\nkami mencoba lagi dengan tenang.\nSatu demi satu halaman terbuka,\nhari ini tumbuh harapan baru.',q:'Apa pesan utama puisi tersebut?',o:['Belajar hanya boleh dilakukan pagi hari.','Kesulitan belajar dapat dihadapi dengan terus mencoba.','Buku harus selalu dibaca di dekat jendela.','Pertanyaan sebaiknya tidak diajukan di kelas.'],a:[1],x:'Puisi menekankan semangat belajar dan mencoba lagi ketika menemui kesulitan.'},
+  {type:'single',topic:'Sudut segitiga',passage:'Sebuah segitiga memiliki dua sudut masing-masing 50° dan 60°.',q:'Berapa besar sudut ketiganya?',o:['60°','70°','80°','90°'],a:[1],x:'Jumlah sudut segitiga 180°. Sudut ketiga = 180° − 50° − 60° = 70°.'},
+  {type:'matrix',topic:'Keliling dan luas',imageFile:'taplak.png',passage:'Sebuah taplak meja berbentuk persegi dengan panjang sisi 90 cm. Seluruh tepinya akan diberi renda.',q:'Tentukan Benar atau Salah untuk setiap pernyataan berikut.',o:['Panjang renda yang diperlukan adalah 360 cm.','Luas taplak meja adalah 360 cm².','Panjang renda yang diperlukan sama dengan 3,6 m.'],a:[0,1,0],x:'Keliling persegi = 4 × 90 = 360 cm = 3,6 m. Luasnya = 90 × 90 = 8.100 cm².'},
+  {type:'matrix',topic:'Memahami pengumuman',passage:'PENGUMUMAN\nLomba Poster Lingkungan\n\nSD Nusantara mengadakan Lomba Poster Lingkungan pada Senin, 18 Januari 2027, pukul 09.00–11.00 WIB di aula sekolah. Peserta adalah siswa kelas 4–6. Setiap kelas mengirim paling banyak dua wakil.\n\nPendaftaran ditutup pada 15 Januari 2027 melalui wali kelas. Peserta membawa alat gambar sendiri. Hasil lomba diumumkan setelah kegiatan selesai.',q:'Tentukan Benar atau Salah berdasarkan pengumuman tersebut.',o:['Siswa kelas 5 dapat menjadi peserta lomba.','Pendaftaran masih dibuka pada 18 Januari 2027.','Setiap kelas boleh mengirim paling banyak dua wakil.'],a:[0,1,0],x:'Kelas 5 termasuk kelas 4–6. Pendaftaran ditutup pada 15 Januari, sedangkan lomba berlangsung 18 Januari. Maksimal dua wakil per kelas.'},
+  {type:'multi',topic:'Membaca dua data',imageFile:'gizi.png',passage:'Diagram membandingkan kandungan lemak dan protein per 100 g makanan. Batang biru menunjukkan protein, batang hijau menunjukkan lemak.',q:'Pilih semua makanan yang kandungan proteinnya lebih dari 15 gram per 100 g.',o:['Pepes','Sate','Tahu','Tempe','Telur'],a:[0,1,3],x:'Protein Pepes 19 g, Sate 23 g, dan Tempe 16 g. Ketiganya lebih dari 15 g.'}
+ ]};
+}
+
+export async function loadExampleTryout(){
+ const example=exampleTryout();
+ await Promise.all(example.questions.map(async question=>{
+  if(!question.imageFile){question.image='';return;}
+  const response=await fetch('/tryout-sample/'+question.imageFile);
+  if(!response.ok)throw new Error('Gambar contoh belum dapat dimuat. Coba lagi.');
+  const blob=await response.blob();
+  question.image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('Gambar contoh belum dapat dibaca.'));reader.readAsDataURL(blob);});
+  delete question.imageFile;
+ }));
+ return example;
+}

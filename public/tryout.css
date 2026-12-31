@@ -1,3 +1,4 @@
+.tryout-list-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .tryout-editor{width:100%;min-width:0;max-width:1040px;margin:0 auto 48px;display:grid;gap:22px}
 .tryout-editor-settings,.tryout-question-editor{background:#fff;border:1px solid #e1e8f4;border-radius:18px;padding:26px;box-shadow:0 4px 20px #20386708}
 .tryout-editor-settings h2{font-size:20px;margin:0 0 20px}
@@ -104,6 +105,8 @@
  .exam-matrix-row{grid-template-columns:1fr;gap:8px}
 }
 @media(max-width:480px){
+ .tryout-list-actions{width:100%}
+ .tryout-list-actions .btn{flex:1 1 100%}
  .tryout-editor-settings,.tryout-question-editor{padding:15px}
  .tryout-editor-head h3{font-size:17px}
  .tryout-option-row{gap:8px;padding:9px;grid-template-columns:minmax(0,1fr) 34px}
