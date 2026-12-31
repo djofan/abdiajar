@@ -15,14 +15,14 @@ test('Admin records payment directly for one approved teaching attendance',async
  assert.equal((await f.request('teacher','sessions/'+roster.id,'PATCH',{action:'attendance',attendance:'present',revision:roster.revision})).status,200);
  const claim=await f.request('teacher','meetings/'+meeting+'/teaching-attendance','POST',{confirmed:true,meetingRevision:(await read()).meeting.revision,note:'Selesai mengajar'});
  assert.equal(claim.status,200,JSON.stringify(claim.data));
- const id=claim.data.id,pay={action:'pay',paidOn:today(),method:'Transfer bank',reference:'Transfer 001',revision:1};
+ const id=claim.data.id,pay={action:'pay',paidOn:today(),method:'Transfer bank',reference:'',revision:1};
  assert.equal((await f.request('admin','teaching-attendance/'+id,'PATCH',pay)).status,409);
  assert.equal((await f.request('admin','teaching-attendance/'+id,'PATCH',{action:'approve',revision:0})).status,200);
  assert.equal((await f.request('teacher','teaching-attendance/'+id,'PATCH',pay)).status,403);
  const paid=await f.request('admin','teaching-attendance/'+id,'PATCH',pay);assert.equal(paid.status,200,JSON.stringify(paid.data));
  assert.equal((await f.request('admin','teaching-attendance/'+id,'PATCH',pay)).status,409);
  const batch=f.DB.db.prepare('SELECT b.* FROM payroll_batches b JOIN payroll_items i ON i.batch_id=b.id WHERE i.attendance_id=?').get(id);
- assert.equal(batch.status,'paid');assert.equal(batch.total,60000);assert.equal(batch.note,'Pembayaran langsung per absensi');
+ assert.equal(batch.status,'paid');assert.equal(batch.total,60000);assert.equal(batch.note,'Pembayaran langsung per absensi');assert.equal(batch.reference,'');
  const dashboard=(await f.request('teacher','bootstrap?from=2020-01-01&to=2020-01-31')).data;
  assert.equal(dashboard.school.attendance.find(a=>a.id===id).payroll_status,'paid');
 });

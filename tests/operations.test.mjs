@@ -160,7 +160,7 @@ test('Payroll details open from the server response and lock payment controls af
  await page.event('op-payroll','payroll-qa');let html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/Rekap fee Tutor A/);assert.match(html,/Rp60.000/);assert.match(html,/Catat pembayaran fee/);
  await page.event('op-payroll-pay-form','payroll-qa');html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/Tanggal pembayaran fee/);assert.match(html,/name="reference"[^>]*required/);
+ assert.match(html,/Tanggal pembayaran fee/);assert.match(html,/Referensi \/ keterangan pembayaran \(opsional\)/);assert.doesNotMatch(html,/name="reference"[^>]*required/);
  details.batch.status='paid';details.batch.reference='QA-FEE';details.batch.paid_on='2026-12-03';
  await page.event('op-payroll','payroll-qa');html=page.nodes.get('#modal-root').innerHTML;
  assert.match(html,/Sudah dibayar/);assert.match(html,/QA-FEE/);assert.doesNotMatch(html,/Catat pembayaran fee|Batalkan draf/);
