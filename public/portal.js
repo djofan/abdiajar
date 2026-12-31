@@ -99,7 +99,7 @@ function attendanceCSV(){
  download('absensi-abdiajar.csv',rows.map(row=>row.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
 function navItems(){
- if(isAdmin())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Laporan Absensi','lessonNote'],['fee','Fee Pengajar','wallet'],['pembayaran','Pembayaran Siswa','wallet'],['akses','Akses Akun','lock']];
+ if(isAdmin())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Laporan Absensi','lessonNote'],['fee','Fee Pengajar','wallet'],['pembayaran','Pembayaran Siswa','wallet'],['tryout','Tryout','exam'],['akses','Akses Akun','lock']];
  if(isStaff())return [['ringkasan','Beranda','grid'],['kursus','Kelas','classroom'],['pertemuan','Absensi','calendar'],['fee','Fee Saya','wallet'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','learningPath'],['profil','Profil Saya','users']];
  return [['ringkasan','Beranda','grid'],['jadwal','Jadwal Belajar','calendar'],['laporan','Laporan Belajar','lessonNote'],['tryout','Tryout','exam'],['perkembangan','Perkembangan','learningPath'],['profil','Profil Saya','users']];
 }
@@ -111,7 +111,7 @@ function studentContext(){
  return `<a class="topbar-brand" href="#ringkasan" aria-label="Abdiajar, kembali ke beranda"><img src="/logo-original.png" alt="Abdiajar"></a>`;
 }
 function studentPicker(){
- if(path()==='profil'||d.user.role==='student'||isStaff()&&(['kursus','jadwal-kelas','pertemuan','fee','murid','akses','pengaturan','perkembangan','tryout','tryout-buat'].includes(path())||path()==='ringkasan'||isAdmin()&&path()==='pembayaran')||!d.students.length)return '';
+ if(path()==='profil'||d.user.role==='student'||isStaff()&&(['kursus','jadwal-kelas','pertemuan','fee','murid','akses','pengaturan','perkembangan','tryout','tryout-buat'].includes(path())||path()==='ringkasan'||isAdmin()&&path()==='pembayaran')||isAdmin()&&['tryout','tryout-buat'].includes(path())||!d.students.length)return '';
  return `<div class="student-picker-row"><label for="student-select">Siswa</label><select id="student-select" class="student-select" aria-label="Pilih murid">${d.students.map(s=>`<option value="${s.id}" ${s.id===selectedId?'selected':''}>${esc(s.name)}${s.active?'':' · arsip'}</option>`).join('')}</select></div>`;
 }
 function pageLabel(){return navItems().find(n=>n[0]===path())?.[1]||({'jadwal-kelas':'Pertemuan kelas',absensi:'Absensi per siswa',jadwal:'Jadwal siswa',kelas:'Paket siswa',hasil:'Hasil Latihan'})[path()]||'Ruang Belajar';}
@@ -172,9 +172,9 @@ const examCount=type=>type?.startsWith('tryout:')?(d?.tryouts||[]).find(t=>t.id=
 const examDuration=type=>type?.startsWith('tryout:')?(d?.tryouts||[]).find(t=>t.id===type.slice(7))?.duration||0:type==='matematika'?75:45;
 const newTryoutQuestion=()=>({type:'single',topic:'',passage:'',image:'',q:'',o:['','','',''],a:[],x:''});
 function tryoutForm(){
- if(d.user.role!=='teacher')return;
+ if(!isStaff())return;
  const classes=(d.school?.classes||[]).filter(c=>c.status==='active');
- if(!classes.length){toast('Belum ada kelas aktif yang Anda ajar.');return;}
+ if(!classes.length){toast(isAdmin()?'Belum ada kelas aktif.':'Belum ada kelas aktif yang Anda ajar.');return;}
  tryoutDraft={classId:classes[0].id,title:'',duration:45,questions:[newTryoutQuestion()]};
  go('tryout-buat');
 }
@@ -189,7 +189,7 @@ function captureTryoutDraft(f){
  });
 }
 function tryoutEditorPage(){
- if(d.user.role!=='teacher')return intro('Tryout','Halaman ini tersedia untuk pengajar.');
+ if(!isStaff())return intro('Tryout','Halaman ini tersedia untuk admin dan pengajar.');
  const classes=(d.school?.classes||[]).filter(c=>c.status==='active');
  if(!tryoutDraft)tryoutDraft={classId:classes[0]?.id||'',title:'',duration:45,questions:[newTryoutQuestion()]};
  const question=(q,i)=>{const prefix='q'+i+'-',boolean=q.type==='boolean',multi=q.type==='multi',matrix=q.type==='matrix',options=boolean?['Benar','Salah']:q.o;
@@ -206,7 +206,7 @@ function tryoutEditorPage(){
  `<form class="tryout-editor" data-form="teacher-tryout" data-command="${crypto.randomUUID()}"><section class="panel tryout-editor-settings"><h2>Pengaturan tryout</h2><div class="tryout-editor-grid">${select('Kelas','classId',classes.map(c=>[c.id,c.name]),tryoutDraft.classId)}${field('Judul tryout','title',tryoutDraft.title,'text','required maxlength="160" placeholder="Contoh: Latihan TKA Matematika"')}${field('Durasi (menit)','duration',tryoutDraft.duration,'number','required min="5" max="180"')}</div><p class="tryout-editor-note">Hanya siswa kelas terpilih yang dapat mengerjakan setelah tryout diterbitkan.</p></section><div class="tryout-editor-questions">${tryoutDraft.questions.map(question).join('')}</div><div class="tryout-editor-actions"><button type="button" class="btn secondary" data-action="tryout-add-question">+ Tambah soal</button><p class="form-error" role="alert" hidden></p><button type="submit" class="btn">Terbitkan tryout · ${tryoutDraft.questions.length} soal</button></div></form>`;
 }
 
-function tryouts(){const catalog=d.tryouts||[];if(d.user.role==='teacher')return intro('Tryout kelas','Buat soal untuk kelas yang Anda ajar. Hanya siswa kelas tersebut yang dapat mengerjakan.',button('Buat tryout','tryout-form'))+`<section class="panel"><div class="section-head"><h2>Tryout yang dibuat</h2></div>${catalog.length?catalog.map(t=>`<article class="lesson-record"><div><h3>${esc(t.title)}</h3><p>${esc(t.class_name)} · ${t.question_count} soal · ${t.duration} menit · ${t.submissions} hasil</p>${statusPill(t.active?'active':'paused')}</div><div>${button(t.active?'Jeda':'Terbitkan','tryout-toggle',t.id,'secondary')}</div></article>`).join(''):empty('Belum ada tryout','Tekan Buat tryout untuk menyiapkan soal kelas.','exam')}</section>`;
+function tryouts(){const catalog=d.tryouts||[];if(isStaff())return intro('Tryout kelas',isAdmin()?'Buat soal untuk kelas aktif. Hanya siswa kelas tersebut yang dapat mengerjakan.':'Buat soal untuk kelas yang Anda ajar. Hanya siswa kelas tersebut yang dapat mengerjakan.',button('Buat tryout','tryout-form'))+`<section class="panel"><div class="section-head"><h2>Tryout yang dibuat</h2></div>${catalog.length?catalog.map(t=>`<article class="lesson-record"><div><h3>${esc(t.title)}</h3><p>${esc(t.class_name)} · ${t.question_count} soal · ${t.duration} menit · ${t.submissions} hasil${isAdmin()?' · Oleh '+esc(t.creator_name||'Pengajar'):''}</p>${statusPill(t.active?'active':'paused')}</div><div>${button(t.active?'Jeda':'Terbitkan','tryout-toggle',t.id,'secondary')}</div></article>`).join(''):empty('Belum ada tryout','Tekan Buat tryout untuk menyiapkan soal kelas.','exam')}</section>`;
 const available=catalog.filter(t=>t.active);return intro('Tryout untukmu','Kerjakan tryout dari pengajar kelasmu. Jawaban dan nilai tersimpan di akunmu.')+`${d.activeExam?notice(`Masih ada ${esc(examTitle(d.activeExam.type))} yang berlangsung. Waktu tetap berjalan.<br>${button('Lanjutkan tryout','resume-exam','','text-link')}`,'clock'):''}<div class="cards-two">${available.map(t=>`<article class="program-card"><div class="program-body">${pill(t.class_name,'blue')}<h3>${esc(t.title)}</h3><div class="tryout-meta"><span>${t.question_count} soal</span><span>${t.duration} menit</span></div>${student()?.active?button('Mulai tryout','start-exam','tryout:'+t.id):''}</div></article>`).join('')}</div>${!available.length?empty('Belum ada tryout','Pengajar akan menerbitkan tryout untuk kelasmu.','exam'):''}<section class="panel" style="margin-top:25px"><div class="section-head"><h2>Hasil tryout</h2></div>${d.results.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>TRYOUT</th><th>TANGGAL</th><th>NILAI</th><th>BENAR</th><th></th></tr></thead><tbody>${d.results.map(r=>`<tr><td><strong>${esc(examTitle(r.type))}</strong></td><td>${date(new Date(r.submitted).toISOString())}</td><td>${pill(r.score+' / 100',r.score>=75?'green':'amber')}</td><td>${r.correct}/${r.question_count||examCount(r.type)||'—'}</td><td>${button('Pembahasan','result',r.id,'text-link')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada hasil','Nilai muncul setelah tryout selesai.','exam')}</section>`;}
 function payments(){
  if(isAdmin()&&d.school)return ops.paymentsPage();

@@ -20,7 +20,6 @@ test('Pengajar menerbitkan tryout hanya untuk kelasnya dan siswa kelas tersebut 
  f.DB.db.prepare('UPDATE enrollments SET class_id=? WHERE id=?').run(own,f.enrollment);
  f.DB.db.prepare('UPDATE enrollments SET class_id=? WHERE id=?').run(other,f.otherEnrollment);
  const body={classId:own,title:'Latihan Pecahan',duration:30,questions};
- assert.equal((await f.request('admin','tryouts','POST',body)).status,403);
  assert.equal((await f.request('student','tryouts','POST',body)).status,403);
  assert.equal((await f.request('teacher2','tryouts','POST',body)).status,403);
  const created=await f.request('teacher','tryouts','POST',body);assert.equal(created.status,200,JSON.stringify(created.data));
@@ -40,6 +39,15 @@ test('Pengajar menerbitkan tryout hanya untuk kelasnya dan siswa kelas tersebut 
  assert.equal((await f.request('teacher','tryouts/'+id,'PATCH',{active:false})).status,200);
  assert.equal((await f.request('student','bootstrap')).data.tryouts.length,0);
  assert.equal((await f.request('student','results/'+attempt.id)).status,200);
+ const adminCreated=await f.request('admin','tryouts','POST',{...body,classId:other,title:'Latihan Admin'});assert.equal(adminCreated.status,200,JSON.stringify(adminCreated.data));
+ const adminCatalog=(await f.request('admin','bootstrap')).data.tryouts;assert.equal(adminCatalog.length,2);
+ assert.equal(adminCatalog.find(t=>t.id===adminCreated.data.id).creator_name,'Owner');
+ assert.equal((await f.request('other','bootstrap')).data.tryouts[0].title,'Latihan Admin');
+ assert.equal((await f.request('teacher','bootstrap')).data.tryouts.length,1);
+ assert.equal((await f.request('teacher2','teacher-progress')).data.tryouts[0].title,'Latihan Admin');
+ assert.equal((await f.request('teacher','tryouts/'+adminCreated.data.id,'PATCH',{active:false})).status,404);
+ assert.equal((await f.request('admin','tryouts/'+adminCreated.data.id,'PATCH',{active:false})).status,200);
+ assert.equal((await f.request('other','bootstrap')).data.tryouts.length,0);
 });
 
 test('Perkembangan pengajar memisahkan hasil tiap tryout dan membatasi kelas miliknya',async t=>{

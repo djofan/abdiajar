@@ -333,7 +333,8 @@ test('Class roster lets groups grow automatically while a full private class sta
 
 test('Admin navigation uses concise names and hides the courses tab while teacher labels stay unchanged',async()=>{
  const d=data(),page=portalFixture({data:d});const nav=page.run('navItems()');
- assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan Absensi','Fee Pengajar','Pembayaran Siswa','Akses Akun']);
+ assert.deepEqual(Array.from(nav,x=>x[1]),['Beranda','Kelas','Laporan Absensi','Fee Pengajar','Pembayaran Siswa','Tryout','Akses Akun']);
+ assert.match(page.run('tryouts()'),/data-action="tryout-form"/);
  let html=page.run('ops.coursesPage()');assert.doesNotMatch(html,/data-action="op-catalog-view"/);assert.match(html,/Buat kelas/);
  await page.event('op-class-form');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/Tambah kursus baru/);assert.match(html,/name="newCourseName"/);
  page.run("d.user.role='teacher';d.school.classes[0].teacher_id=d.user.id");const teacher=page.run('navItems()');assert.deepEqual(Array.from(teacher.slice(0,4),x=>x[1]),['Beranda','Kelas','Absensi','Fee Saya']);assert.equal(teacher.some(x=>['murid','laporan','jadwal','absensi'].includes(x[0])),false);
