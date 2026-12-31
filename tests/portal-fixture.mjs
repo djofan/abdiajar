@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import * as ops from '../public/operations.js';
 import {icon} from '../public/icons.js';
 import {authView,passwordField} from '../public/auth-ui.js';
+import {unansweredQuestionNumbers} from '../public/exam-completion.js';
 const source=readFileSync(new URL('../public/portal.js',import.meta.url),'utf8').replace(/^import .*;\r?$/gm,'').replace('export async function mount','async function mount').replace(/^mount\(\);\r?$/m,'');
 export function portalFixture({data,result,hash='#ringkasan',fetch}={}){
  const downloads=[],blobs=new Map(),nodes=new Map();
@@ -10,7 +11,7 @@ export function portalFixture({data,result,hash='#ringkasan',fetch}={}){
  const document={querySelector:selector=>['#app','#toast','#modal-root'].includes(selector)||(selector==='.modal'&&node('#modal-root').innerHTML)?node(selector):null,querySelectorAll:()=>[],body:{style:{},append(){}},createElement:()=>({href:'',download:'',click(){downloads.push({name:this.download,blob:blobs.get(this.href)});},remove(){}})};
  class LocalURL extends URL{static createObjectURL(blob){const url='blob:qa/'+blobs.size;blobs.set(url,blob);return url;}static revokeObjectURL(url){blobs.delete(url);}}
  let fragment=hash;const location={get hash(){return fragment;},set hash(value){fragment=value.startsWith('#')?value:'#'+value;},pathname:'/',search:''};const history={replaceState(_a,_b,path){location.hash=path.includes('#')?'#'+path.split('#')[1]:'';}};
- const context=vm.createContext({document,location,history,URL:LocalURL,URLSearchParams,Blob,Response,crypto,performance,AbortSignal,Intl,Date,console,ops,icon,authView,passwordField,structuredClone,matchMedia:()=>({matches:false}),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,window:{scrollTo(){}},requestAnimationFrame:fn=>fn(),sessionStorage:{getItem:()=>null,setItem(){}},fetch,fixtureData:structuredClone(data),fixtureResult:structuredClone(result)});
+ const context=vm.createContext({document,location,history,URL:LocalURL,URLSearchParams,Blob,Response,crypto,performance,AbortSignal,Intl,Date,console,ops,icon,authView,passwordField,unansweredQuestionNumbers,structuredClone,matchMedia:()=>({matches:false}),setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,window:{scrollTo(){}},requestAnimationFrame:fn=>fn(),sessionStorage:{getItem:()=>null,setItem(){}},fetch,fixtureData:structuredClone(data),fixtureResult:structuredClone(result)});
  vm.runInContext(source+'\nd=fixtureData; selectedId=d?.selected?.id||""; result=fixtureResult||null; configureOps();',context);
  return {context,downloads,location,nodes,run:code=>vm.runInContext(code,context),event(action,id=''){context.testEvent={target:{closest:selector=>selector==='[data-action]'?{dataset:{action,id}}:null},preventDefault(){}};return vm.runInContext('click(testEvent)',context);}};
 }
