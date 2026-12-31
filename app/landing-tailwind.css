@@ -1,0 +1,3 @@
+.lp-root{--background:#fff;--foreground:#0f172a;--card:#fff;--card-foreground:#0f172a;--popover:#fff;--popover-foreground:#0f172a;--primary:#1d4ed8;--primary-foreground:#fff;--secondary:#eff6ff;--secondary-foreground:#1e3a8a;--muted:#f8fafc;--muted-foreground:#475569;--accent:#eff6ff;--accent-foreground:#1e3a8a;--border:#dbeafe;--input:#cbd5e1;--ring:#2563eb;font-family:'DM Sans',sans-serif}
+.lp-root .font-heading{font-family:'Plus Jakarta Sans',sans-serif}
+.lp-root section[id]{scroll-margin-top:5rem}
