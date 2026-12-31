@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,identity} from './api-fixture.mjs';
 import {grade,validateAnswers} from '../server/domain.mjs';
+import {unansweredQuestionNumbers} from '../public/exam-completion.js';
 
 const questions='Berapa 2 + 3?\n4\n5\n6\n7\nB\nJumlah dua dan tiga adalah lima.';
 
@@ -10,6 +11,21 @@ test('Pernyataan Benar/Salah memberi nilai sebagian tanpa menganggapnya benar pe
  const answers=validateAnswers('tryout:kelas',{0:[0,null]},[],0,items).answers;
  assert.equal(grade('tryout:kelas',answers,items).score,50);
  assert.equal(grade('tryout:kelas',answers,items).correct,0);
+});
+
+test('Soal tabel baru lengkap setelah semua pernyataan dijawab',async t=>{
+ const questions=[{type:'matrix',topic:'Data',q:'Tentukan benar atau salah.',o:['Pernyataan A','Pernyataan B'],a:[0,1],x:''}];
+ assert.deepEqual(unansweredQuestionNumbers(questions,{0:[0,null]}),[1]);
+ assert.deepEqual(unansweredQuestionNumbers(questions,{0:[0,1]}),[]);
+ const f=await fixture();t.after(()=>f.DB.close());
+ const classId=await f.createLegacyClass({courseId:'math',teacherId:f.teacher,name:'Kelas Raka'});
+ f.DB.db.prepare('UPDATE enrollments SET class_id=? WHERE id=?').run(classId,f.enrollment);
+ const created=await f.request('teacher','tryouts','POST',{classId,title:'Cek data',duration:30,questions});assert.equal(created.status,200);
+ const attempt=(await f.request('student','attempts','POST',{studentId:f.student,type:'tryout:'+created.data.id})).data.attempt;
+ assert.equal((await f.request('student','attempts/'+attempt.id,'PATCH',{answers:{0:[0,null]},flags:[],current:0,revision:0})).status,200);
+ assert.equal((await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:1})).data.code,'incomplete_exam');
+ assert.equal((await f.request('student','attempts/'+attempt.id,'PATCH',{answers:{0:[0,1]},flags:[],current:0,revision:1})).status,200);
+ assert.equal((await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:2})).status,200);
 });
 
 test('Pengajar menerbitkan tryout hanya untuk kelasnya dan siswa kelas tersebut mengerjakan',async t=>{
@@ -67,6 +83,7 @@ test('Perkembangan pengajar memisahkan hasil tiap tryout dan membatasi kelas mil
   assert.equal(started.status,200);
   const attempt=started.data.attempt;
   if(index===0)assert.equal((await f.request('student','attempts/'+attempt.id,'PATCH',{answers:{0:[1]},flags:[],current:0,revision:0})).status,200);
+  else f.DB.db.prepare('UPDATE attempts SET deadline=? WHERE id=?').run(Date.now()-1,attempt.id);
   const submitted=await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:index===0?1:0});
   assert.equal(submitted.status,200,JSON.stringify(submitted.data));
  }

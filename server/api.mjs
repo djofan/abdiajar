@@ -5,6 +5,7 @@ import {accountRoles,ApiError,fail,text,integer,email,phone,loginId,choice,valid
 import {availableLoginId} from './login-id.mjs';
 import {attendanceInput,lessonReportInput,presentStatuses} from './lessons.mjs';
 import {tryoutQuestions} from './tryout-questions.mjs';
+import {unansweredQuestionNumbers} from '../public/exam-completion.js';
 import {courseCatalog,schoolData,schoolRoute,renewPackage} from './school.mjs';
 import {readPackageSizes,resolvePackageTotal} from './package-options.mjs';
 import {listNotifications,markNotificationRead} from './notifications.mjs';
@@ -292,7 +293,7 @@ async function mutateOrRead({db,m,env,url,method,parts,b}){
   if(method==='PATCH'&&entity){let a=await attemptAccess(db,m,entity);if(a.status==='submitted')return {attempt:attemptView(a)};const v=validateAnswers(a.type,b.answers,b.flags,b.current,questionsFor(a));const rev=revision(b);
    const result=await run(db,"UPDATE attempts SET answers=?,flags=?,current=?,revision=revision+1 WHERE id=? AND user_id=? AND revision=? AND status='active' AND deadline>?",[JSON.stringify(v.answers),JSON.stringify(v.flags),v.current,a.id,m.user_id,rev,Date.now()]);if(!changed(result)){a=await attemptAccess(db,m,a.id);if(a.status==='submitted')return {attempt:attemptView(a)};fail(409,'Latihan telah berubah di perangkat lain. Jawaban terbaru akan dimuat.','exam_conflict');}return {attempt:attemptView(await one(db,'SELECT * FROM attempts WHERE id=?',[a.id]))};
   }
-  if(method==='POST'&&sub==='submit'){let a=await attemptAccess(db,m,entity);if(a.status==='active'&&b.revision!==a.revision)fail(409,'Simpan jawaban terakhir sebelum mengirim.','exam_conflict');const wasActive=a.status==='active';a=await finalize(db,a);if(wasActive&&a.type.startsWith('tryout:'))await audit(db,m,'tryout.submit',a.student_id,'Siswa menyelesaikan tryout pengajar.');return {attempt:attemptView(a)};}
+  if(method==='POST'&&sub==='submit'){let a=await attemptAccess(db,m,entity);if(a.status==='active'&&a.deadline<=Date.now())a=await finalize(db,a);if(a.status==='active'&&b.revision!==a.revision)fail(409,'Simpan jawaban terakhir sebelum mengirim.','exam_conflict');if(a.status==='active'){const missing=unansweredQuestionNumbers(questionsFor(a),JSON.parse(a.answers));if(missing.length)fail(409,`Jawab semua soal sebelum mengirim. Masih ada ${missing.length} soal belum lengkap.`,'incomplete_exam');}const wasActive=a.status==='active';a=await finalize(db,a);if(wasActive&&a.type.startsWith('tryout:'))await audit(db,m,'tryout.submit',a.student_id,'Siswa menyelesaikan tryout pengajar.');return {attempt:attemptView(a)};}
  }
  if(resource==='results'&&method==='GET'){
   const a=await one(db,'SELECT a.*,s.name,s.school FROM attempts a JOIN students s ON s.id=a.student_id WHERE a.id=? AND a.status=\'submitted\'',[entity]);if(!a)fail(404,'Hasil latihan belum tersedia.');await studentAccess(db,m,a.student_id);return {result:attemptView(a)};

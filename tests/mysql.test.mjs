@@ -169,6 +169,8 @@ test('MySQL saves and grades tryouts server-side and rejects access by other pup
  const f=await mysqlFixture(t);let r=await f.request('student','attempts','POST',{studentId:f.student,type:'matematika'});assert.equal(r.status,200,JSON.stringify(r.data));const attempt=r.data.attempt;
  assert.equal(attempt.questions.length,30);assert.equal('a' in attempt.questions[0],false);
  r=await f.request('student','attempts/'+attempt.id,'PATCH',{answers:{0:[2],1:[3],4:[0,1,2,3]},flags:[4],current:4,revision:0});assert.equal(r.status,200,JSON.stringify(r.data));
+ assert.equal((await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:1})).data.code,'incomplete_exam');
+ await f.DB.prepare('UPDATE attempts SET deadline=? WHERE id=?').bind(Date.now()-1,attempt.id).run();
  r=await f.request('student','attempts/'+attempt.id+'/submit','POST',{revision:1});assert.equal(r.status,200,JSON.stringify(r.data));assert.equal(r.data.attempt.score,10);assert.equal(r.data.attempt.correct,3);
  assert.equal((await f.request('other','results/'+attempt.id)).status,403);
 });
