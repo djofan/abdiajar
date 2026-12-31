@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import {portalFixture,exampleData,exampleResult} from './portal-fixture.mjs';
 import {authView} from '../public/auth-ui.js';
 
+test('Student schedule shows meetings without schedule requests',()=>{
+ const page=portalFixture({data:exampleData(),hash:'#jadwal'});
+ const html=page.run('schedules()');
+ assert.doesNotMatch(html,/Ajukan jadwal|Pengajuan|data-action="schedule-form"/);
+ page.run('scheduleForm()');
+ assert.equal(page.nodes.get('#modal-root')?.innerHTML||'','');
+ page.run("d.user.role='teacher'");
+ assert.match(page.run('schedules()'),/Tambah jadwal/);
+});
+
 test('ID login form sends the ID field and preserves password whitespace',async()=>{
  const html=authView();assert.match(html,/name="loginId" type="text" autocomplete="username"/);assert.doesNotMatch(html,/name="email"|type="email"/);
  const data=exampleData(),requests=[],password='  Password yang tidak di-trim!  ';
