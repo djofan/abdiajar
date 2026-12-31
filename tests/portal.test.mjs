@@ -13,6 +13,16 @@ test('Student schedule shows meetings without schedule requests',()=>{
  assert.match(page.run('schedules()'),/Tambah jadwal/);
 });
 
+test('Student daily reports use a simple personal heading without period recap',()=>{
+ const page=portalFixture({data:exampleData(),hash:'#laporan'});
+ const html=page.run('reportsPage()');
+ assert.match(html,/Laporan Harian/);
+ assert.match(html,/Catatan belajar saya/);
+ assert.doesNotMatch(html,/Rekap perkembangan per periode|Laporan harian pengajar|data-action="reports"/);
+ page.run("d.user.role='teacher'");
+ assert.match(page.run('reportsPage()'),/Rekap perkembangan per periode/);
+});
+
 test('ID login form sends the ID field and preserves password whitespace',async()=>{
  const html=authView();assert.match(html,/name="loginId" type="text" autocomplete="username"/);assert.doesNotMatch(html,/name="email"|type="email"/);
  const data=exampleData(),requests=[],password='  Password yang tidak di-trim!  ';
