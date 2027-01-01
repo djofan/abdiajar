@@ -1,3 +1,7 @@
+.abdiajar-admin-sheet[data-slot="sheet-content"]{background:#fff!important;color:#233554!important;border-color:#e2e8f0!important;color-scheme:light}
+.abdiajar-admin-sheet [data-slot="sheet-header"]{border-color:#e2e8f0}
+.abdiajar-admin-sheet nav a{color:#40516c}
+.abdiajar-admin-sheet nav a:hover,.abdiajar-admin-sheet nav a:focus-visible{background:#eef3ff;color:#2f56c9}
 .admin-dashboard{width:100%;max-width:1280px;min-width:0;margin-inline:auto;padding-inline:16px;overflow-x:clip}
 .admin-dashboard .page-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}
 .admin-dashboard .page-intro h1{font-size:clamp(25px,2.4vw,32px);line-height:1.25}
