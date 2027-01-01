@@ -6,7 +6,7 @@ function data(){const d=exampleData();d.user.role='admin';d.school={period:{from
 
 test('Admin dashboard reports the institution rather than only the selected pupil',()=>{
  const d=data(),page=portalFixture({data:d}),html=page.run('ops.adminDashboard()');
- assert.match(html,/Ringkasan lembaga/);assert.match(html,/Siswa aktif/);assert.match(html,/>12</);assert.match(html,/Fee siap direkap/);assert.doesNotMatch(html,/Tagihan belum lunas/);assert.match(html,/Satu|satu/);
+ assert.match(html,/Ringkasan Kegiatan/);assert.match(html,/Siswa aktif/);assert.match(html,/>12</);assert.match(html,/Fee siap direkap/);assert.doesNotMatch(html,/Tagihan belum lunas/);assert.match(html,/Satu|satu/);
  for(const route of ['kursus','pertemuan','fee'])assert.match(html,new RegExp('data-id="'+route+'"'));
  assert.match(html,/Pengelolaan admin/);assert.doesNotMatch(html,/ops-admin-hub/);
 });

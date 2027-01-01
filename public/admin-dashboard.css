@@ -1,0 +1,30 @@
+.admin-dashboard{width:100%;max-width:1280px;min-width:0;margin-inline:auto;padding-inline:16px;overflow-x:clip}
+.admin-dashboard .page-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:24px}
+.admin-dashboard .page-intro h1{font-size:clamp(25px,2.4vw,32px);line-height:1.25}
+.admin-dashboard .page-intro p{max-width:none;line-height:1.6}
+.admin-dashboard .page-intro>.btn{flex:none;white-space:nowrap}
+.admin-dashboard .ops-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 22px}
+.admin-dashboard .ops-dashboard-metric{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:20px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 1px 2px #16274708}
+.admin-dashboard .ops-dashboard-metric-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin-bottom:12px}
+.admin-dashboard .ops-dashboard-metric-head>span{font-size:14px;line-height:1.5;font-weight:600;color:#344563;min-width:0;max-width:100%}
+.admin-dashboard .ops-dashboard-metric-head>.badge{flex:none;margin-left:auto}
+.admin-dashboard .ops-dashboard-metric>strong{font:700 24px/1.25 var(--heading);font-variant-numeric:tabular-nums;letter-spacing:-.5px;overflow-wrap:anywhere}
+.admin-dashboard .ops-dashboard-metric>p{margin-top:9px;color:#52637e;font-size:13px;line-height:1.55}
+.admin-dashboard .ops-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 26px}
+.admin-dashboard .ops-quick-actions .btn{width:100%;min-width:0;min-height:44px;justify-content:center;text-align:center;white-space:normal;line-height:1.35}
+.admin-dashboard .ops-dashboard-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.admin-dashboard .ops-dashboard-lists .panel{min-width:0;padding:20px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 1px 2px #16274708}
+.admin-dashboard .ops-dashboard-lists .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin-bottom:6px}
+.admin-dashboard .ops-dashboard-lists .section-head h2{font-size:19px;line-height:1.35}
+.admin-dashboard .ops-dashboard-lists .ops-list-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:16px 0}
+.admin-dashboard .ops-dashboard-lists .ops-list-row>div{min-width:0}
+.admin-dashboard .ops-dashboard-lists .ops-list-row strong{display:block;font-size:15px;line-height:1.45}
+.admin-dashboard .ops-dashboard-lists .ops-list-row p{margin:4px 0 7px;font-size:13px;line-height:1.5}
+.admin-dashboard .ops-dashboard-lists .ops-list-row small{display:flex;align-items:center;flex-wrap:wrap;gap:7px;line-height:1.4}
+.admin-dashboard .ops-dashboard-lists .ops-list-row>.btn{flex:none;min-width:72px;min-height:38px}
+.admin-dashboard .ops-guide{margin-block:22px 4px}
+@media(min-width:640px){.admin-dashboard{padding-inline:24px}}
+@media(min-width:1024px){.admin-dashboard{padding-inline:32px}}
+@media(max-width:1050px){.admin-dashboard .ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .ops-dashboard-lists{grid-template-columns:1fr}}
+@media(max-width:639px){.admin-dashboard{padding-inline:0}.admin-dashboard .page-intro{flex-wrap:wrap;align-items:flex-start;gap:14px}.admin-dashboard .page-intro>.btn{min-height:42px}.admin-dashboard .ops-metrics{gap:10px}.admin-dashboard .ops-dashboard-metric{padding:16px}.admin-dashboard .ops-dashboard-metric-head{min-height:68px;margin-bottom:8px}.admin-dashboard .ops-dashboard-metric-head>span{font-size:13px}.admin-dashboard .ops-dashboard-metric-head>.badge{margin-left:0}.admin-dashboard .ops-dashboard-metric>p{font-size:12px}.admin-dashboard .ops-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.admin-dashboard .ops-quick-actions>.btn:last-child{grid-column:1/-1}.admin-dashboard .ops-dashboard-lists .panel{padding:16px}.admin-dashboard .ops-dashboard-lists .section-head h2{font-size:17px}}
+@media(max-width:800px){body:has(.admin-dashboard) .content{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}body:has(.admin-dashboard) .app-footer{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}.mobile-bottom-nav.admin-bottom-nav a{min-width:0;gap:3px;padding-inline:1px}.mobile-bottom-nav.admin-bottom-nav a span{display:block;max-width:100%;white-space:nowrap;font-size:clamp(8px,2.5vw,11px);line-height:1.2;letter-spacing:-.2px}.mobile-bottom-nav.admin-bottom-nav .icon{width:18px;height:18px}}
