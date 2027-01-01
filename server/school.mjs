@@ -205,6 +205,37 @@ export async function schoolRoute({db,m,url,method,parts,b}){
    commands.push(...planCommands(db,m,{id:classId,teacher_id:teacherId},schedules,roster),audit(db,m,'class.create',classId,'Kelas, siswa, dan seluruh jadwal pertemuan dibuat.'));await db.batch(commands);return {ok:true,id:classId};
   }
   const c=await classAccess(db,m,id);
+  if(method==='POST'&&sub==='roster'){
+   admin(m);const enrollmentId=text(b.enrollmentId,'Peserta kelas',100),action=choice(b.action,['move','remove'],'Tindakan peserta');
+   const e=await one(db,`${packageSelect} WHERE e.id=? AND e.class_id=? AND e.status='active' AND e.closed_at IS NULL`,[enrollmentId,id]);
+   if(!e)fail(404,'Peserta aktif tidak ditemukan dalam kelas ini. Muat ulang daftar kelas.');
+   if(e.revision!==revision(b))fail(409,'Data siswa sudah berubah. Muat ulang lalu coba lagi.','conflict');
+   const history=await one(db,"SELECT (SELECT count(*) FROM sessions WHERE enrollment_id=? AND status<>'scheduled') AS past,(SELECT count(*) FROM invoices WHERE enrollment_id=?) AS bills",[e.id,e.id]);
+   if(history.past||history.bills)fail(409,'Peserta memiliki riwayat pertemuan atau tagihan. Data tersebut tidak dapat dipindah atau dikeluarkan lewat aksi cepat.');
+   const currentCount=await one(db,"SELECT count(*) AS n FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL",[id]);
+   if(c.kind==='group'&&currentCount.n<=2)fail(409,'Kelas grup harus memiliki sedikitnya dua siswa. Tambahkan siswa lain terlebih dahulu.');
+   let target=null;
+   if(action==='move'){
+    target=await classAccess(db,m,text(b.targetClassId,'Kelas tujuan',100));
+    if(target.id===id||target.status!=='active'||target.course_id!==c.course_id)fail(400,'Pilih kelas aktif lain dari kursus yang sama.');
+    if(await one(db,"SELECT id FROM class_meetings WHERE class_id=? AND status='done' LIMIT 1",[target.id]))fail(409,'Kelas tujuan sudah memiliki pertemuan selesai. Pilih kelas yang belum dimulai.');
+    const targetCount=await one(db,"SELECT count(*) AS n FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL",[target.id]);
+    if(targetCount.n>=(target.kind==='private'?1:50))fail(409,'Kelas tujuan sudah penuh.');
+    if(await one(db,"SELECT id FROM enrollments WHERE student_id=? AND class_id=? AND status='active' AND closed_at IS NULL",[e.student_id,target.id]))fail(409,'Siswa sudah terdaftar di kelas tujuan.');
+   }
+   const nextRevision=e.revision+1,commands=[];
+   if(target?.kind==='group')commands.push(statement(db,"UPDATE tutoring_classes SET capacity=capacity+1 WHERE id=? AND capacity<50 AND capacity<=(SELECT count(*) FROM enrollments WHERE class_id=? AND status='active' AND closed_at IS NULL)",[target.id,target.id]));
+   const changedIndex=commands.length;
+   commands.push(action==='move'?statement(db,'UPDATE enrollments SET class_id=?,teacher_id=?,total=?,revision=revision+1 WHERE id=? AND class_id=? AND revision=? AND status=\'active\' AND closed_at IS NULL',[target.id,target.teacher_id,target.meeting_total||e.total,e.id,id,e.revision]):statement(db,"UPDATE enrollments SET status='paused',closed_at=?,revision=revision+1 WHERE id=? AND class_id=? AND revision=? AND status='active' AND closed_at IS NULL",[stamp(),e.id,id,e.revision]));
+   commands.push(statement(db,'DELETE FROM sessions WHERE enrollment_id=? AND status=\'scheduled\' AND EXISTS(SELECT 1 FROM enrollments WHERE id=? AND revision=?)',[e.id,e.id,nextRevision]));
+   if(target){
+    const future=await all(db,"SELECT * FROM class_meetings WHERE class_id=? AND status='scheduled' AND (date>? OR (date=? AND time>?)) ORDER BY date,time LIMIT ?",[target.id,today(),today(),new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}).format(new Date()),target.meeting_total||e.total]);
+    for(const meeting of future)commands.push(statement(db,'INSERT INTO sessions(id,enrollment_id,class_meeting_id,date,time,duration,mode,meeting,location,note,created_by,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM enrollments WHERE id=? AND class_id=? AND revision=?)',[uuid(),e.id,meeting.id,meeting.date,meeting.time,meeting.duration,meeting.mode,meeting.meeting,meeting.location,meeting.note,meeting.created_by,stamp(),e.id,target.id,nextRevision]));
+   }
+   const results=await db.batch(commands);if(!results[changedIndex].meta?.changes)fail(409,'Data siswa sudah berubah. Muat ulang lalu coba lagi.','conflict');
+   await audit(db,m,action==='move'?'class.student.move':'class.student.remove',e.id,action==='move'?'Siswa dipindahkan ke kelas lain sebelum pertemuan berlangsung.':'Siswa dikeluarkan dari kelas sebelum pertemuan berlangsung.').run();
+   return {ok:true,id:e.id};
+  }
   if(method==='GET'&&sub==='meeting-history'){
    const meetings=await all(db,`${meetingSelect} WHERE x.class_id=? ORDER BY x.date DESC,x.time DESC,x.id`,[id]);
    return {classId:id,meetings};

@@ -334,8 +334,15 @@ test('Canceling admin schedule or teacher assignment returns to the class meetin
 
 test('Class roster lets groups grow automatically while a full private class stays at one pupil',async()=>{
  const d=data();d.school.classes[0].kind='private';d.school.classes[0].capacity=1;const page=portalFixture({data:d});await page.event('op-class','group');let html=page.nodes.get('#modal-root').innerHTML;
- assert.match(html,/List siswa/);assert.match(html,/<ul class="ops-student-list">/);assert.match(html,/<li>.*Raka/);assert.doesNotMatch(html,/data-action="op-student-form"|Siswa kelas/);
+ assert.match(html,/List siswa/);assert.match(html,/<ul class="ops-student-list ops-class-roster"/);assert.match(html,/ops-class-roster-row[^>]*>.*Raka/);assert.doesNotMatch(html,/data-action="op-student-form"|Siswa kelas/);
  page.run("d.school.classes[0].kind='group'");await page.event('op-class','group');html=page.nodes.get('#modal-root').innerHTML;assert.match(html,/data-action="op-student-form"/);
+});
+
+test('Class detail shows progress, student avatar and contextual actions',async()=>{
+ const d=data();d.school.classes[0].meeting_total=4;d.school.classes[0].completed_meetings=1;
+ const page=portalFixture({data:d});await page.event('op-class','group');const html=page.nodes.get('#modal-root').innerHTML;
+ assert.match(html,/ops-class-detail/);assert.match(html,/1\/4 pertemuan/);assert.match(html,/width:25%/);assert.match(html,/3 pertemuan tersisa/);
+ assert.match(html,/ops-class-avatar/);assert.match(html,/data-action="op-roster-student"/);assert.match(html,/data-action="op-roster-move-form"/);assert.match(html,/data-action="op-roster-remove-form"/);
 });
 
 
