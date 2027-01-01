@@ -132,6 +132,14 @@ test('Course and class screens escape names and show the class kind and one meet
  assert.match(html,/Grup/);assert.match(html,/60.000/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);assert.doesNotMatch(html,/<script>unsafe/);assert.match(html,/Buat kelas/);
 });
 
+test('Admin class list provides desktop rows, mobile cards, progress, and class actions',async()=>{
+ const d=data();d.school.classes[0].meeting_total=4;d.school.classes[0].completed_meetings=2;
+ const page=portalFixture({data:d});let html=page.run('ops.coursesPage()');
+ assert.match(html,/data-slot="table"/);assert.match(html,/admin-class-card/);assert.match(html,/2\/4 pertemuan/);assert.match(html,/width:50%/);assert.match(html,/Sisa ≤50%/);
+ assert.match(html,/name="classSearch"/);assert.match(html,/name="classStatus"/);assert.match(html,/data-action="op-class-meetings"/);assert.match(html,/data-action="op-class-form"/);
+ await page.event('op-toggle-paused');html=page.run('ops.coursesPage()');assert.match(html,/aria-checked="true"/);
+});
+
 test('Student package cards retain multiple classes and renewal cycles for the same course',()=>{
  const d=data();d.user.role='student';d.school=null;d.enrollments=[{id:'old',program_id:'math',class_name:'Privat lama',class_kind:'private',total:4,completed:4,cycle:1,closed_at:'2026-12-01',status:'paused'},{id:'new',program_id:'math',class_name:'Privat lanjutan',class_kind:'private',total:8,completed:1,cycle:2,status:'active'},{id:'group',program_id:'math',class_name:'Grup sekolah',class_kind:'group',total:12,completed:2,cycle:1,status:'active'}];
  const page=portalFixture({data:d}),html=page.run('ops.pupilPackagesPage()');
