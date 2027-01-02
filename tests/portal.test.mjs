@@ -23,6 +23,17 @@ test('Student daily reports use a simple personal heading without period recap',
  assert.match(page.run('reportsPage()'),/Rekap perkembangan per periode/);
 });
 
+test('Student reports show attendance notes and progress lists attendance with each tryout',()=>{
+ const data=exampleData();data.sessions[1].attendance='present';data.sessions[1].attendance_note='Datang tepat waktu';data.sessions[1].teaching_note='Latihan konsep pecahan';
+ data.tryouts=[{id:'t-1',title:'Tryout IPA'},{id:'t-2',title:'Tryout Matematika'}];
+ data.results=[{id:'r-1',type:'tryout:t-1',score:80,submitted:Date.parse('2026-12-01T08:00:00Z')},{id:'r-2',type:'tryout:t-2',score:90,submitted:Date.parse('2026-12-02T08:00:00Z')}];
+ const page=portalFixture({data,hash:'#laporan'}),report=page.run('reportsPage()'),progress=page.run('progress()');
+ assert.match(report,/Latihan konsep pecahan/);assert.match(report,/Datang tepat waktu/);
+ assert.match(progress,/Hadir \/ terlambat/);assert.match(progress,/Tryout IPA/);assert.match(progress,/Tryout Matematika/);
+ assert.match(progress,/Nilai 80 \/ 100/);assert.match(progress,/Nilai 90 \/ 100/);
+ assert.doesNotMatch(progress,/Matematika<\/button>|Jurnal dari pengajar|Perkembangan nilai/);
+});
+
 test('ID login form sends the ID field and preserves password whitespace',async()=>{
  const html=authView();assert.match(html,/name="loginId" type="text" autocomplete="username"/);assert.doesNotMatch(html,/name="email"|type="email"/);
  const data=exampleData(),requests=[],password='  Password yang tidak di-trim!  ';
