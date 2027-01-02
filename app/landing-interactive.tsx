@@ -13,7 +13,7 @@ const questions=[
  {question:'Bagaimana cara mendaftar dan mengikuti kelas trial?',answer:'Hubungi admin melalui WhatsApp. Ceritakan jenjang dan kebutuhan belajar anak; admin akan menjelaskan pilihan program serta ketersediaan kelas trial.'},
  {question:'Apakah kelas dilakukan secara online atau tatap muka?',answer:'Pilihan online dan tatap muka dapat dikonsultasikan dengan admin. Ketersediaannya mengikuti program, lokasi, dan jadwal pengajar.'},
  {question:'Bagaimana sistem laporan perkembangan belajar anak?',answer:'Pengajar dapat mencatat materi dan perkembangan setelah pertemuan. Catatan yang tersedia dapat dilihat melalui akun belajar siswa.'},
- {question:'Apakah jadwal belajar bisa disesuaikan?',answer:'Bisa dibicarakan saat pendaftaran. Admin membantu mencocokkan waktu yang tersedia dengan kelas dan pengajar.'}
+ {question:'Apakah waktu bisa disesuaikan?',answer:'Untuk kelas privat, waktu bisa disesuaikan dengan ketersediaan siswa. Untuk kelas kelompok kecil, waktu mengikuti jadwal yang sudah ditentukan.'}
 ];
 
 export function LandingFaq(){return <Accordion type="single" collapsible className="w-full rounded-2xl border border-blue-100 bg-white px-4 sm:px-6">{questions.map((item,index)=><AccordionItem value={`faq-${index}`} key={item.question} className="border-slate-200"><AccordionTrigger className="py-5 text-left text-sm font-semibold leading-relaxed text-slate-900 hover:no-underline sm:text-base">{item.question}</AccordionTrigger><AccordionContent className="pr-5 text-sm leading-7 text-slate-600">{item.answer}</AccordionContent></AccordionItem>)}</Accordion>}
