@@ -205,6 +205,20 @@ export async function schoolRoute({db,m,url,method,parts,b}){
    commands.push(...planCommands(db,m,{id:classId,teacher_id:teacherId},schedules,roster),audit(db,m,'class.create',classId,'Kelas, siswa, dan seluruh jadwal pertemuan dibuat.'));await db.batch(commands);return {ok:true,id:classId};
   }
   const c=await classAccess(db,m,id);
+  if(method==='POST'&&sub==='assign-future'){
+   admin(m);if(c.revision!==revision(b))fail(409,'Kelas sudah berubah. Muat ulang daftar pertemuan.','conflict');
+   const teacherId=await teacher(db,b.teacherId),fee=integer(b.feeRate,'Fee pengajar pertemuan',0,10000000),reason=text(b.reason,'Alasan penggantian',1500);
+   const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}).format(new Date()),now=today();
+   const rows=await all(db,"SELECT x.id,x.revision,x.teacher_id,(SELECT count(*) FROM teaching_attendance WHERE meeting_id=x.id) AS claimed,(SELECT count(*) FROM sessions WHERE class_meeting_id=x.id AND (attendance<>'unrecorded' OR status<>'scheduled' OR closed_at IS NOT NULL)) AS recorded FROM class_meetings x WHERE x.class_id=? AND x.status='scheduled' AND (x.date>? OR (x.date=? AND x.time>?)) ORDER BY x.date,x.time",[id,now,now,time]);
+   if(!rows.length)fail(409,'Tidak ada sesi mendatang yang dapat diubah.');
+   if(rows.some(x=>x.claimed||x.recorded))fail(409,'Ada sesi mendatang yang sudah memiliki absensi. Ubah hanya sesi yang belum dicatat melalui pengaturan pertemuan.');
+   const nonce=uuid(),nextRevision=c.revision+1,commands=[statement(db,'UPDATE tutoring_classes SET revision=revision+1 WHERE id=? AND revision=?',[id,c.revision])];
+   for(const row of rows)commands.push(statement(db,"UPDATE class_meetings SET teacher_id=?,fee_override=?,substitution_note=?,assigned_by=?,assigned_at=?,mutation_id=?,revision=revision+1 WHERE id=? AND revision=? AND status='scheduled' AND NOT EXISTS(SELECT 1 FROM teaching_attendance WHERE meeting_id=?) AND EXISTS(SELECT 1 FROM tutoring_classes WHERE id=? AND revision=?)",[teacherId,fee,reason,m.id,stamp(),nonce,row.id,row.revision,row.id,id,nextRevision]));
+   commands.push(statement(db,'UPDATE sessions SET revision=revision+1 WHERE class_meeting_id IN (SELECT id FROM class_meetings WHERE class_id=? AND mutation_id=?)',[id,nonce]));
+   const results=await db.batch(commands);if(!results[0].meta?.changes||results.slice(1,1+rows.length).some(x=>!x.meta?.changes))fail(409,'Jadwal berubah saat disimpan. Muat ulang dan periksa pengajar tiap sesi.','conflict');
+   await audit(db,m,'class.assign-future',id,`${rows.length} sesi mendatang ditugaskan kepada pengajar ${teacherId}. Fee ${fee}. Alasan: ${reason}`).run();
+   return {ok:true,id,updated:rows.length};
+  }
   if(method==='POST'&&sub==='roster'){
    admin(m);const enrollmentId=text(b.enrollmentId,'Peserta kelas',100),action=choice(b.action,['move','remove'],'Tindakan peserta');
    const e=await one(db,`${packageSelect} WHERE e.id=? AND e.class_id=? AND e.status='active' AND e.closed_at IS NULL`,[enrollmentId,id]);

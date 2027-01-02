@@ -32,6 +32,27 @@ test('Admin substitutes one meeting without changing the class, pupil packages o
  assert.equal(f.DB.db.prepare("SELECT count(*) AS n FROM audit_log WHERE action='meeting.assign-teacher' AND entity_id=?").get(f.meeting).n,1);
 });
 
+test('Admin changes the assigned teacher for all upcoming meetings while keeping the class default',async t=>{
+ const f=await setup(t),original=f.DB.db.prepare('SELECT teacher_id,revision FROM tutoring_classes WHERE id=?').get(f.classId);
+ const body={teacherId:f.backup,feeRate:75000,reason:'Pengajar utama berhalangan pada seluruh sesi mendatang',revision:original.revision};
+ assert.equal((await f.request('teacher','classes/'+f.classId+'/assign-future','POST',body)).status,403);
+ const response=await f.request('admin','classes/'+f.classId+'/assign-future','POST',body);assert.equal(response.status,200,JSON.stringify(response.data));assert.equal(response.data.updated,2);
+ const rows=f.DB.db.prepare('SELECT teacher_id,fee_override FROM class_meetings WHERE class_id=? ORDER BY time').all(f.classId);assert.deepEqual(rows.map(x=>x.teacher_id),[f.backup,f.backup]);assert.deepEqual(rows.map(x=>x.fee_override),[75000,75000]);
+ assert.equal(f.DB.db.prepare('SELECT teacher_id FROM tutoring_classes WHERE id=?').get(f.classId).teacher_id,original.teacher_id);
+ assert.equal((await f.request('admin','classes/'+f.classId+'/assign-future','POST',body)).status,409);
+});
+
+test('Bulk teacher change skips past meetings and rejects attendance already recorded',async t=>{
+ const f=await setup(t);past(f);
+ const revision=f.DB.db.prepare('SELECT revision FROM tutoring_classes WHERE id=?').get(f.classId).revision;
+ const body={teacherId:f.backup,feeRate:75000,reason:'Pengajar pengganti untuk sesi mendatang',revision};
+ const response=await f.request('admin','classes/'+f.classId+'/assign-future','POST',body);assert.equal(response.status,200,JSON.stringify(response.data));assert.equal(response.data.updated,1);
+ assert.equal(f.DB.db.prepare('SELECT teacher_id FROM class_meetings WHERE id=?').get(f.meeting).teacher_id,f.teacher);
+ const nextRevision=f.DB.db.prepare('SELECT revision FROM tutoring_classes WHERE id=?').get(f.classId).revision;
+ f.DB.db.prepare("UPDATE sessions SET attendance='present' WHERE class_meeting_id=?").run(f.next);
+ assert.equal((await f.request('admin','classes/'+f.classId+'/assign-future','POST',{...body,revision:nextRevision})).status,409);
+});
+
 test('Backup access covers only assigned lesson records; tuition, other sessions, goals and tryout history remain private',async t=>{
  const f=await setup(t);await f.assign();
  await f.create('invoices',{enrollmentId:f.enrollment,title:'Tagihan utama',quantity:4,due:'2099-01-01',period:'Tes'});

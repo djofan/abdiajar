@@ -320,7 +320,7 @@ test('Class fee replaces the initial zero and formats thousands',async()=>{
 
 test('Admin class popup orders scheduled meetings by proximity to the current time',async()=>{
  const d=data();d.school.classes[0].meeting_total=3;const meetings=[{id:'later',class_id:'group',date:'2099-02-01',time:'10:00',duration:60,status:'scheduled'},{id:'sooner',class_id:'group',date:'2099-01-01',time:'10:00',duration:60,status:'scheduled'},{id:'middle',class_id:'group',date:'2099-01-15',time:'10:00',duration:60,status:'scheduled'}];
- const page=portalFixture({data:d,fetch:async()=>Response.json({meetings})});await page.event('op-class-schedule','group');const html=page.nodes.get('#modal-root').innerHTML;assert.ok(html.indexOf('1 Januari 2099')<html.indexOf('15 Januari 2099'));assert.ok(html.indexOf('15 Januari 2099')<html.indexOf('1 Februari 2099'));assert.doesNotMatch(html,/data-action="op-plan-form"|data-action="op-meeting"/);
+ const page=portalFixture({data:d,fetch:async()=>Response.json({meetings})});await page.event('op-class-schedule','group');const html=page.nodes.get('#modal-root').innerHTML;assert.ok(html.indexOf('1 Januari 2099')<html.indexOf('15 Januari 2099'));assert.ok(html.indexOf('15 Januari 2099')<html.indexOf('1 Februari 2099'));assert.doesNotMatch(html,/data-action="op-plan-form"|data-action="op-meeting"/);assert.match(html,/ops-class-meetings-detail/);assert.match(html,/Terdekat/);assert.match(html,/Ganti pengajar semua sesi mendatang/);assert.match(html,/data-slot="dropdown-menu"/);
 });
 
 test('Canceling admin schedule or teacher assignment returns to the class meeting popup',async()=>{
